@@ -23,6 +23,23 @@ namespace AzulGroove
         {
             new ChangeEntry
             {
+                Version = "1.0.7",
+                Title = "Capas do YouTube na busca e no player",
+                Items = new[]
+                {
+                    "Novo: o Início ganhou “Vídeos recomendados”, uma fileira de vídeos do YouTube como na página inicial do YouTube, escolhidos pelo que você ouve e pelos seus gostos; clique na miniatura para ouvir ou em Baixar áudio (dá para desligar em Configurações → Biblioteca)",
+                    "Novo: a busca do YouTube mostra a miniatura (capa) de cada vídeo ao lado do resultado, para achar a música certa mais rápido",
+                    "Novo: ao clicar em Ouvir, a capa do vídeo aparece em Tocando agora e no mini player",
+                    "Novo: as janelas do app ganharam um visual novo: fundo em degradê com brilho, contorno de vidro, cantos arredondados no Windows 11, animação ao abrir e botões com brilho",
+                    "Novo: em Sobre, Atualizações, Novidades (com todo o histórico) e Créditos agora são guias; a janela de novidades mostra cada versão em um cartão",
+                    "Novo: aba Recomendados no menu lateral, com vídeos do YouTube pelo seu gosto e, da sua biblioteca, as mais ouvidas, as que você não ouve faz tempo e as que ainda não ouviu",
+                    "Correção: ao trocar a cor de destaque, o fundo do app (degradê, luzes, menu lateral, barra do player, menus e janelas) agora muda junto com ela",
+                    "Correção: o app podia travar ao fechar enquanto uma música do YouTube ainda estava abrindo; agora o player é encerrado em segundo plano",
+                    "Correção: as recomendações não ficam mais tentando de novo toda hora quando a internet falha (esperam 10 minutos) e não baixam as miniaturas de novo a cada atualização",
+                }
+            },
+            new ChangeEntry
+            {
                 Version = "1.0.6",
                 Title = "Configurações, seus gostos e correções",
                 Items = new[]
@@ -145,6 +162,48 @@ namespace AzulGroove
             return row;
         }
 
+        // Cartão de uma versão: selo com o número, título e a lista de novidades (usado na janela de novidades e na guia Novidades do Sobre)
+        UIElement WhatsNewVersionCard(ChangeEntry entry)
+        {
+            var conv = new BrushConverter();
+            var card = new Border
+            {
+                CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Padding = new Thickness(16, 14, 16, 12),
+                Margin = new Thickness(0, 0, 0, 12), Background = (Brush)conv.ConvertFromString("#12FFFFFF"), BorderBrush = (Brush)conv.ConvertFromString("#2278AAFF")
+            };
+            var inner = new StackPanel();
+            var top = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+            var pill = new Border { CornerRadius = new CornerRadius(8), Padding = new Thickness(9, 3, 9, 3), Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center };
+            pill.SetResourceReference(Border.BackgroundProperty, "Grad");
+            pill.Child = new TextBlock { Text = entry.Version, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = Brushes.White };
+            top.Children.Add(pill);
+            top.Children.Add(new TextBlock
+            {
+                Text = string.IsNullOrEmpty(entry.Title) ? "Versão " + entry.Version : entry.Title, FontSize = 14, FontWeight = FontWeights.SemiBold,
+                Foreground = (Brush)FindResource("Foam"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap
+            });
+            inner.Children.Add(top);
+            foreach (string item in entry.Items) inner.Children.Add(WelcomeBullet(item));
+            card.Child = inner;
+            return card;
+        }
+
+        // Guias do Sobre: troca entre Atualizações, Novidades e Créditos
+        void AboutTab_Click(object s, RoutedEventArgs e)
+        {
+            try
+            {
+                string tab = (s as RadioButton)?.Tag as string ?? "upd";
+                AboutTabUpd.Visibility = tab == "upd" ? Visibility.Visible : Visibility.Collapsed;
+                AboutTabNews.Visibility = tab == "news" ? Visibility.Visible : Visibility.Collapsed;
+                AboutTabCred.Visibility = tab == "cred" ? Visibility.Visible : Visibility.Collapsed;
+                if (tab == "news" && AboutTabNews.Children.Count == 0)
+                    foreach (ChangeEntry entry in Changelog.Take(20)) AboutTabNews.Children.Add(WhatsNewVersionCard(entry));
+                Anim(tab == "upd" ? AboutTabUpd : tab == "news" ? AboutTabNews : AboutTabCred, OpacityProperty, 0, 1, 200);
+            }
+            catch (Exception ex) { App.LogError("Guias do Sobre", ex); }
+        }
+
         // first = primeira vez no PC (boas-vindas + primeiros passos); all = histórico completo (botão em Sobre)
         void ShowWhatsNew(bool first, string fromVersion, bool all)
         {
@@ -198,20 +257,10 @@ namespace AzulGroove
             // ---- novidades ----
             body.Children.Add(WelcomeSection(all ? "Histórico de novidades" : "Novidades"));
             var list = new StackPanel();
-            foreach (ChangeEntry entry in entries)
-            {
-                var versionLine = new TextBlock
-                {
-                    Text = "Versão " + entry.Version + (string.IsNullOrEmpty(entry.Title) ? string.Empty : " · " + entry.Title),
-                    FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("Foam"),
-                    Margin = new Thickness(0, list.Children.Count == 0 ? 0 : 16, 0, 4)
-                };
-                list.Children.Add(versionLine);
-                foreach (string item in entry.Items) list.Children.Add(WelcomeBullet(item));
-            }
+            foreach (ChangeEntry entry in entries) list.Children.Add(WhatsNewVersionCard(entry));
             body.Children.Add(new ScrollViewer
             {
-                MaxHeight = first ? 190 : 320, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                MaxHeight = first ? 220 : 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 10, 0), Content = list
             });
 

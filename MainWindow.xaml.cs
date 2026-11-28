@@ -55,6 +55,7 @@ namespace AzulGroove
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Subtitle)));
         }
         // Faixa tocada direto da internet (YouTube): o FilePath é o endereço do vídeo
+        public string ArtUrl { get; set; }   // capa da faixa tocada da internet (miniatura do vídeo no YouTube)
         public bool IsStream => FilePath != null && FilePath.StartsWith("http", StringComparison.OrdinalIgnoreCase);
         public bool IsVideo { get; }
         public string Kind => IsVideo ? "Vídeo" : "Música";
@@ -86,7 +87,9 @@ namespace AzulGroove
             {
                 lock (artCache)
                     if (artCache.TryGetValue(FilePath, out Brush cached)) return cached;
-                Brush made = LoadArtwork() ?? MakeGradient();
+                Brush real = LoadArtwork();
+                Brush made = real ?? MakeGradient();
+                if (real == null && IsStream) return made;   // capa da internet que falhou: não guarda, a próxima vez tenta de novo
                 lock (artCache)
                 {
                     if (!artCache.ContainsKey(FilePath))
@@ -135,7 +138,8 @@ namespace AzulGroove
 
         Brush LoadArtwork()
         {
-            if (IsVideo || IsStream) return null;
+            if (IsStream) return LoadRemoteArt();
+            if (IsVideo) return null;
             try
             {
                 using (var media = TagLib.File.Create(FilePath))
@@ -160,6 +164,38 @@ namespace AzulGroove
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine("Could not read artwork for " + FilePath + ": " + ex.Message);
+                return null;
+            }
+        }
+
+        static readonly System.Net.Http.HttpClient artHttp = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+
+        // Capa do vídeo do YouTube: baixada e decodificada fora da tela (SetMiniArt chama o Art por uma thread de fundo) e já congelada
+        Brush LoadRemoteArt()
+        {
+            if (string.IsNullOrEmpty(ArtUrl)) return null;
+            try
+            {
+                byte[] data = artHttp.GetByteArrayAsync(ArtUrl).GetAwaiter().GetResult();
+                if (data.Length == 0) return null;
+                using (var stream = new MemoryStream(data))
+                {
+                    var image = new BitmapImage();
+                    image.BeginInit();
+                    image.CacheOption = BitmapCacheOption.OnLoad;
+                    image.DecodePixelWidth = 480;
+                    image.StreamSource = stream;
+                    image.EndInit();
+                    image.Freeze();
+                    // a imagem do YouTube vem em 4:3 com faixas pretas em cima e embaixo: o recorte tira as faixas
+                    var brush = new ImageBrush(image) { Stretch = Stretch.UniformToFill, Viewbox = new Rect(0, 0.125, 1, 0.75), ViewboxUnits = BrushMappingMode.RelativeToBoundingBox };
+                    brush.Freeze();
+                    return brush;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine("Could not load stream artwork for " + FilePath + ": " + ex.Message);
                 return null;
             }
         }
@@ -385,7 +421,7 @@ namespace AzulGroove
                 bars[i] = new Rectangle { Width = 9, Height = 6, RadiusX = 4.5, RadiusY = 4.5, Margin = new Thickness(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Bottom }; bars[i].SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "GradV");
                 Bars.Children.Add(bars[i]);
             }
-            radios = new[] { NavHome, NavMusic, NavVideo, NavQueue, NavNow, NavPlaylists, NavYouTube, NavArtists, NavAlbums, NavSettings, NavAbout };
+            radios = new[] { NavHome, NavMusic, NavVideo, NavQueue, NavNow, NavPlaylists, NavYouTube, NavArtists, NavAlbums, NavSettings, NavAbout, NavRecs };
             timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             timer.Tick += Tick; // só liga enquanto toca (SyncTimer)
             Cards.ItemsSource = cardRows;
@@ -399,6 +435,8 @@ namespace AzulGroove
             Deactivated += (a, b) => ClosePops();
             InitYouTube();
             InitYtSearch();
+            InitHomeRecs();
+            InitTrending();
             LoadTitleIcon();
             Navigate(0);
             _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(WarmPopups));
@@ -830,6 +868,7 @@ namespace AzulGroove
         }
         void Lib_Scroll(object s, ScrollChangedEventArgs e)
         {
+            HomeRecsOnScroll(e);
             if (shown.Count < allShown.Count && e.VerticalOffset + e.ViewportHeight > e.ExtentHeight - 500)
             {
                 animIdx = 0;
@@ -958,7 +997,15 @@ namespace AzulGroove
                 timer?.Stop();
                 VizOn(false);
                 System.Threading.Interlocked.Increment(ref playSeq);
-                lock (playLock) { _mp?.Stop(); _mp?.Dispose(); _lib?.Dispose(); }
+                // Encerrar o VLC pode demorar (e esperava a faixa do YouTube terminar de abrir): vai para segundo plano, com no máximo 1,5 s de espera
+                var mpClose = _mp; var libClose = _lib;
+                var shut = new System.Threading.Thread(() =>
+                {
+                    try { lock (playLock) { mpClose?.Stop(); mpClose?.Dispose(); libClose?.Dispose(); } }
+                    catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not shut down VLC: " + ex.Message); }
+                }) { IsBackground = true, Name = "VLC shutdown" };
+                shut.Start();
+                shut.Join(1500);
             }
             catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not shut down media playback cleanly: " + ex.Message); }
         }

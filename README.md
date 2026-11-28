@@ -2,7 +2,7 @@
 
 Player de música e vídeo para Windows, feito em C# (WPF) com visual azul, **fila inteligente** que aprende com o seu uso e integração com o YouTube / YouTube Music.
 
-> Versão atual: **1.0.6**
+> Versão atual: **1.0.7**
 
 ---
 
@@ -78,7 +78,7 @@ Requisitos: Windows 10/11 64 bits. O .NET já vem incluso no app.
 
 Ao abrir, o app consulta os [Releases](https://github.com/andrsodremiranda/Azul-Groove-Music/releases) deste repositório. Se houver uma versão mais nova, ele oferece baixar e instalar.
 
-- Ele procura sempre o arquivo `AzulGrooveMusic-Setup*.exe` anexado ao release (por exemplo, `AzulGrooveMusic-Setup-1.0.6.exe`). Use a tag `v1.0.6` no release.
+- Ele procura sempre o arquivo `AzulGrooveMusic-Setup*.exe` anexado ao release (por exemplo, `AzulGrooveMusic-Setup-1.0.7.exe`). Use a tag `v1.0.7` no release.
 - Dá para desligar em **Sobre → Atualizações → Buscar atualizações ao abrir**, ou buscar manualmente pelo botão "Buscar atualizações agora" (menu lateral **Sobre**, que também mostra a versão, os componentes, os créditos e a licença de uso).
 - O download só é aceito se vier deste repositório, e o app confere o hash SHA-256 quando o GitHub o informa.
 

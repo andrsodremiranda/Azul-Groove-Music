@@ -326,8 +326,9 @@ namespace AzulGroove
             YtView.Visibility = p == 6 && !pv ? Visibility.Visible : Visibility.Collapsed;
             SettingsView.Visibility = p == 9 && !pv ? Visibility.Visible : Visibility.Collapsed;
             AboutView.Visibility = p == 10 && !pv ? Visibility.Visible : Visibility.Collapsed;
+            RecsView.Visibility = p == 11 && !pv ? Visibility.Visible : Visibility.Collapsed;
             GroupView.Visibility = groups && !pv ? Visibility.Visible : Visibility.Collapsed;
-            LibView.Visibility = pv || p == 3 || p == 5 || p == 6 || p == 9 || p == 10 || groups ? Visibility.Collapsed : Visibility.Visible;
+            LibView.Visibility = pv || p == 3 || p == 5 || p == 6 || p == 9 || p == 10 || p == 11 || groups ? Visibility.Collapsed : Visibility.Visible;
             int navIndex = keepGroup && groupName != null ? (groupKind == 1 ? 7 : 8) : p;   // dentro de um artista/álbum, o menu continua nele
             navSet = true; radios[navIndex].IsChecked = true; navSet = false;
             if (p == 3) RefreshQueue();
@@ -341,12 +342,15 @@ namespace AzulGroove
             else if (p == 6) { }
             else if (p == 9) RefreshSettingsView();
             else if (p == 10) RefreshAboutView();
+            else if (p == 11) RefreshRecsView();
             else if (groups) RefreshGroups();
             else if (!pv) Refresh();
+            HomeRecsUpdate();
             UpdateViz();
             if (pv) return; // a página do vídeo não é animada: evita falhas gráficas com a janela nativa
             if (p == 9) Anim(SettingsView, OpacityProperty, 0, 1, 260);
             if (p == 10) Anim(AboutView, OpacityProperty, 0, 1, 260);
+            if (p == 11) Anim(RecsView, OpacityProperty, 0, 1, 260);
             Anim(Head, OpacityProperty, 0, 1, 260);
             Anim(LibShift, TranslateTransform.YProperty, 18, 0, 320);
         }
@@ -360,6 +364,7 @@ namespace AzulGroove
             if (page >= 3 && page <= 10) { if (Search.Text.Trim().Length > 0) Navigate(1); }
             else { searchTimer.Stop(); searchTimer.Start(); }
             YtSearchSchedule();
+            HomeRecsUpdate();
         }
 
         void Card_Click(object s, RoutedEventArgs e) { if (((FrameworkElement)s).DataContext is Item it) Play(it); }

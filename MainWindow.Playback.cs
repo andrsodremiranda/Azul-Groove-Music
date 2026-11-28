@@ -18,6 +18,7 @@ namespace AzulGroove
         void Play(Item it)
         {
             if (_mp == null) { pendingItem = it; NowTitle.Text = T.Get("Carregando…"); return; }
+            ClearYtPlayingMark();
             if (!File.Exists(it.FilePath))
             {
                 lib.Remove(it); recent.Remove(it); while (queue.Remove(it)) { }

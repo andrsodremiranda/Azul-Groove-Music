@@ -3,6 +3,20 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <Application.Resources>
     <SolidColorBrush x:Key="Abyss" Color="#050E24"/>
+    <!-- Fundo do app: o app TROCA estes recursos junto com a cor de destaque (ApplyAccent) -->
+    <SolidColorBrush x:Key="Side99" Color="#99061431"/>
+    <SolidColorBrush x:Key="SideEA" Color="#EA061431"/>
+    <SolidColorBrush x:Key="PanelF2" Color="#F20A1F4A"/>
+    <SolidColorBrush x:Key="PanelE6" Color="#E60A1F4A"/>
+    <SolidColorBrush x:Key="PanelCC" Color="#CC0A2150"/>
+    <SolidColorBrush x:Key="PanelF0" Color="#F00B2250"/>
+    <RadialGradientBrush x:Key="BgGrad" Center="0.78,0" GradientOrigin="0.78,0" RadiusX="0.95" RadiusY="0.95">
+      <GradientStop Color="#123A85" Offset="0"/><GradientStop Color="#0A2150" Offset="0.45"/><GradientStop Color="#050E24" Offset="1"/>
+    </RadialGradientBrush>
+    <RadialGradientBrush x:Key="GlowA"><GradientStop Color="#A03B82FF" Offset="0"/><GradientStop Color="#003B82FF" Offset="1"/></RadialGradientBrush>
+    <RadialGradientBrush x:Key="GlowB"><GradientStop Color="#8000B7FF" Offset="0"/><GradientStop Color="#0000B7FF" Offset="1"/></RadialGradientBrush>
+    <RadialGradientBrush x:Key="GlowC"><GradientStop Color="#702F8CFF" Offset="0"/><GradientStop Color="#002F8CFF" Offset="1"/></RadialGradientBrush>
+    <RadialGradientBrush x:Key="GlowD"><GradientStop Color="#604FD1FF" Offset="0"/><GradientStop Color="#004FD1FF" Offset="1"/></RadialGradientBrush>
     <SolidColorBrush x:Key="Foam" Color="#E4F1FF"/>
     <SolidColorBrush x:Key="Mute" Color="#AFC6E5"/>
     <SolidColorBrush x:Key="Azure" Color="#2F8CFF"/>
@@ -392,7 +406,7 @@
 
     <!-- Dica de ferramenta escura (a padrão é branca) -->
     <Style TargetType="ToolTip">
-      <Setter Property="Background" Value="#F00B2250"/>
+      <Setter Property="Background" Value="{DynamicResource PanelF0}"/>
       <Setter Property="Foreground" Value="{StaticResource Foam}"/>
       <Setter Property="BorderBrush" Value="#554F8CFF"/>
       <Setter Property="Padding" Value="10,5"/>
@@ -432,7 +446,7 @@
             <Grid Margin="0,0,10,10">
               <Border Background="#22000822" CornerRadius="15" Margin="2,3,-4,-6"/>
               <Border Background="#30000822" CornerRadius="13" Margin="3,4,-2,-4"/>
-              <Border Background="#F20A1F4A" BorderBrush="#664F8CFF" BorderThickness="1" CornerRadius="12" Padding="6" SnapsToDevicePixels="True">
+              <Border Background="{DynamicResource PanelF2}" BorderBrush="#664F8CFF" BorderThickness="1" CornerRadius="12" Padding="6" SnapsToDevicePixels="True">
                 <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
               </Border>
             </Grid>
@@ -457,7 +471,7 @@
               </Border>
               <Popup x:Name="PART_Popup" Placement="Right" HorizontalOffset="-2" VerticalOffset="-8" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade"
                      IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
-                <Border Margin="0,0,10,10" Background="#F20A1F4A" BorderBrush="#664F8CFF" BorderThickness="1" CornerRadius="12" Padding="6" MinWidth="200">
+                <Border Margin="0,0,10,10" Background="{DynamicResource PanelF2}" BorderBrush="#664F8CFF" BorderThickness="1" CornerRadius="12" Padding="6" MinWidth="200">
                   <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
                 </Border>
               </Popup>
@@ -551,7 +565,7 @@
                 <Grid MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}" Margin="0,4,10,10">
                   <Border Background="#22000822" CornerRadius="15" Margin="2,3,-4,-6"/>
                   <Border Background="#30000822" CornerRadius="13" Margin="3,4,-2,-4"/>
-                  <Border Background="#F20A1F4A" BorderBrush="#664F8CFF" BorderThickness="1" CornerRadius="12" Padding="6" SnapsToDevicePixels="True">
+                  <Border Background="{DynamicResource PanelF2}" BorderBrush="#664F8CFF" BorderThickness="1" CornerRadius="12" Padding="6" SnapsToDevicePixels="True">
                     <ScrollViewer CanContentScroll="True">
                       <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
                     </ScrollViewer>

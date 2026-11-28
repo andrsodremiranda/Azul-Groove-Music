@@ -313,24 +313,28 @@ namespace AzulGroove
 
         // ---------- Ouvir do YouTube sem baixar ----------
         readonly Dictionary<string, YtStreamHit> ytStreamCache = new Dictionary<string, YtStreamHit>();
-        int ytPrefetchGen;
+        int ytPrefetchGen, ytListenGen;
+        YtResult ytPlayingResult;   // o cartão que está tocando (mostra "Tocando ▶" só nele)
+        void ClearYtPlayingMark() { if (ytPlayingResult != null) { ytPlayingResult.State = string.Empty; ytPlayingResult = null; } }
 
         // Pré-carregamento: depois de uma busca, resolve em segundo plano o endereço de áudio dos 3 primeiros resultados (um por vez).
         // Quando o usuário clica em "Ouvir", o endereço já está pronto e a música toca quase na hora.
-        async void YtPrefetch(IEnumerable<string> ids)
+        async void YtPrefetch(IEnumerable<YtResult> results)
         {
             int gen = ++ytPrefetchGen;
             try
             {
                 if (!File.Exists(System.IO.Path.Combine(ToolsDir, "yt-dlp.exe"))) return;
                 CancellationToken ct = ytDlCts.Token;
-                foreach (string id in ids.Take(3).ToList())
+                var all = results.ToList();
+                foreach (YtResult pr in all.Where(x => !x.IsSoundCloud).Take(2).Concat(all.Where(x => x.IsSoundCloud).Take(1)).ToList())   // 2 do YouTube + 1 do SoundCloud
                 {
+                    string id = pr.Key;
                     if (gen != ytPrefetchGen || ytBusy || ct.IsCancellationRequested) return;   // nova busca, sincronização ou app fechando
                     lock (ytStreamCache)
                         if (ytStreamCache.TryGetValue(id, out YtStreamHit hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(90)) continue;
                     string url = null;
-                    var args = new[] { "-f", "bestaudio[ext=m4a]/bestaudio/best", "-g", "--no-playlist", "--no-warnings", "--no-mark-watched", "--ignore-config", "--socket-timeout", "10", "--extractor-retries", "1", "https://www.youtube.com/watch?v=" + id };
+                    var args = new[] { "-f", "bestaudio[ext=m4a]/bestaudio/best", "-g", "--no-playlist", "--no-warnings", "--no-mark-watched", "--ignore-config", "--socket-timeout", "10", "--extractor-retries", "1", pr.Url };
                     await RunYtAsync(args, line =>
                     {
                         if (url == null && line.StartsWith("http", StringComparison.OrdinalIgnoreCase)) url = line.Trim();
@@ -362,6 +366,7 @@ namespace AzulGroove
             if (r == null || !r.CanListen) return;
             if (_mp == null) { Toast("O player ainda está carregando"); return; }
             if (ytBusy) { Toast("Aguarde a sincronização do YouTube terminar"); return; }
+            int gen = ++ytListenGen;   // se você clicar em outro vídeo enquanto este carrega, só o último toca
             r.CanListen = false; r.State = "Carregando...";
             try
             {
@@ -369,10 +374,10 @@ namespace AzulGroove
                 if (!File.Exists(System.IO.Path.Combine(ToolsDir, "yt-dlp.exe"))) await EnsureYtToolsAsync(ct, false);
 
                 string direct = null;
-                string watch = "https://www.youtube.com/watch?v=" + r.Id;
+                string watch = r.Url;   // YouTube: página do vídeo; SoundCloud: página da faixa
                 // O endereço do áudio vale por horas: ouvir de novo a mesma faixa toca na hora, sem rodar o yt-dlp (que leva vários segundos)
                 lock (ytStreamCache)
-                    if (ytStreamCache.TryGetValue(r.Id, out YtStreamHit hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(90)) direct = hit.Url;
+                    if (ytStreamCache.TryGetValue(r.Key, out YtStreamHit hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(90)) direct = hit.Url;
                 if (direct == null)
                 {
                     r.State = "Buscando o áudio...";
@@ -382,15 +387,18 @@ namespace AzulGroove
                         if (direct == null && line.StartsWith("http", StringComparison.OrdinalIgnoreCase)) direct = line.Trim();
                     }, YtErrLine, ct);
                     if (!string.IsNullOrEmpty(direct))
-                        lock (ytStreamCache) ytStreamCache[r.Id] = new YtStreamHit { Url = direct, At = DateTime.UtcNow };
+                        lock (ytStreamCache) ytStreamCache[r.Key] = new YtStreamHit { Url = direct, At = DateTime.UtcNow };
                 }
                 if (string.IsNullOrEmpty(direct))
                 {
                     r.State = "Não foi possível tocar";
-                    Toast("Não foi possível tocar este vídeo (o yt-dlp pode precisar de atualização)");
+                    Toast(r.IsSoundCloud ? "Não foi possível tocar esta faixa do SoundCloud (ela pode ser restrita ou o yt-dlp precisa de atualização)" : "Não foi possível tocar este vídeo (o yt-dlp pode precisar de atualização)");
                     return;
                 }
-                PlayStream(new Item(watch, false, r.Title, r.Channel, "YouTube", ParseYtDuration(r.Duration), DateTime.Now), direct);
+                if (gen != ytListenGen) { r.State = string.Empty; return; }
+                if (ytPlayingResult != null && !ReferenceEquals(ytPlayingResult, r)) ytPlayingResult.State = string.Empty;
+                PlayStream(new Item(watch, false, r.Title, r.Channel, r.SourceLabel, ParseYtDuration(r.Duration), DateTime.Now) { ArtUrl = r.CoverUrl }, direct);
+                ytPlayingResult = r;
                 r.State = "Tocando ▶";
             }
             catch (OperationCanceledException) { r.State = string.Empty; }

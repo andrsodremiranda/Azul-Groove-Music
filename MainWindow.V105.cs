@@ -354,6 +354,33 @@ namespace AzulGroove
             else c.Background = Brushes.Transparent;
         }
 
+        // Cor escura com o mesmo tom (matiz) da cor de destaque: é o que faz o fundo do app mudar junto com ela
+        static Color Tone(Color c, double v, double sMul = 0.9)
+        {
+            double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;
+            double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), d = max - min, h = 0;
+            if (d > 0)
+            {
+                if (max == r) h = ((g - b) / d) % 6; else if (max == g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+                h *= 60; if (h < 0) h += 360;
+            }
+            double s = max <= 0 ? 0 : Math.Min(1, d / max * sMul);
+            double cc = v * s, x = cc * (1 - Math.Abs((h / 60) % 2 - 1)), m = v - cc, r1, g1, b1;
+            if (h < 60) { r1 = cc; g1 = x; b1 = 0; } else if (h < 120) { r1 = x; g1 = cc; b1 = 0; } else if (h < 180) { r1 = 0; g1 = cc; b1 = x; }
+            else if (h < 240) { r1 = 0; g1 = x; b1 = cc; } else if (h < 300) { r1 = x; g1 = 0; b1 = cc; } else { r1 = cc; g1 = 0; b1 = x; }
+            return Color.FromRgb((byte)Math.Round((r1 + m) * 255), (byte)Math.Round((g1 + m) * 255), (byte)Math.Round((b1 + m) * 255));
+        }
+
+        static Color WithAlpha(Color c, byte a) => Color.FromArgb(a, c.R, c.G, c.B);
+
+        static RadialGradientBrush GlowBrush(Color c, byte a)
+        {
+            var g = new RadialGradientBrush();
+            g.GradientStops.Add(new GradientStop(WithAlpha(c, a), 0));
+            g.GradientStops.Add(new GradientStop(WithAlpha(c, 0), 1));
+            return Frz(g);
+        }
+
         void ApplyAccent()
         {
             int index = Math.Max(0, Math.Min(prefs.Accent, Accents.Length - 1));
@@ -375,6 +402,18 @@ namespace AzulGroove
                     res["Az" + h] = Frz(new SolidColorBrush(Color.FromArgb(al, c1.R, c1.G, c1.B)));
                     res["Cy" + h] = Frz(new SolidColorBrush(Color.FromArgb(al, c2.R, c2.G, c2.B)));
                 }
+                // fundo: degradê, luzes à deriva, menu lateral, barra do player e menus acompanham a cor
+                res["Abyss"] = Frz(new SolidColorBrush(Tone(c1, 0.14)));
+                var bg = new RadialGradientBrush { Center = new Point(0.78, 0), GradientOrigin = new Point(0.78, 0), RadiusX = 0.95, RadiusY = 0.95 };
+                bg.GradientStops.Add(new GradientStop(Tone(c1, 0.52), 0)); bg.GradientStops.Add(new GradientStop(Tone(c1, 0.31), 0.45)); bg.GradientStops.Add(new GradientStop(Tone(c1, 0.14), 1));
+                res["BgGrad"] = Frz(bg);
+                res["Side99"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.19), 0x99)));
+                res["SideEA"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.19), 0xEA)));
+                res["PanelF2"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.29), 0xF2)));
+                res["PanelE6"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.29), 0xE6)));
+                res["PanelCC"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.31), 0xCC)));
+                res["PanelF0"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.31), 0xF0)));
+                res["GlowA"] = GlowBrush(c1, 0xA0); res["GlowB"] = GlowBrush(c2, 0x80); res["GlowC"] = GlowBrush(c1, 0x70); res["GlowD"] = GlowBrush(c2, 0x60);
                 appliedAccent = index;
             }
             catch (Exception ex) { App.LogError("Cor de destaque", ex); }

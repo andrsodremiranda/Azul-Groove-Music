@@ -4,6 +4,8 @@ using System.IO;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Net.Http;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -29,7 +31,6 @@ namespace AzulGroove
         Window NewBrandedWindow(double width, UIElement body, out Button closeX)
         {
             var abyss = (Brush)FindResource("Abyss");
-            var outline = (Brush)new BrushConverter().ConvertFromString("#2678AAFF");
             var win = new Window
             {
                 Width = width, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize,
@@ -40,32 +41,14 @@ namespace AzulGroove
             };
             System.Windows.Shell.WindowChrome.SetWindowChrome(win, new System.Windows.Shell.WindowChrome
             {
-                CaptionHeight = 44, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(0),
+                CaptionHeight = 48, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false
             });
 
-            var root = new Grid { ClipToBounds = true };
-            root.Children.Add(new System.Windows.Shapes.Ellipse
-            {
-                Width = 480, Height = 480, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, -200, -150, 0), IsHitTestVisible = false,
-                Fill = new RadialGradientBrush(new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0x60, 0x4F, 0xD1, 0xFF), 0), new GradientStop(Color.FromArgb(0x00, 0x4F, 0xD1, 0xFF), 1)
-                })
-            });
-            root.Children.Add(new System.Windows.Shapes.Ellipse
-            {
-                Width = 440, Height = 440, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(-190, 0, 0, -240), IsHitTestVisible = false,
-                Fill = new RadialGradientBrush(new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0x70, 0x2F, 0x8C, 0xFF), 0), new GradientStop(Color.FromArgb(0x00, 0x2F, 0x8C, 0xFF), 1)
-                })
-            });
+            var root = ModernBackdrop();
 
             var grid = new Grid();
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(44) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.Children.Add(grid);
 
@@ -73,7 +56,7 @@ namespace AzulGroove
             var left = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 0, 0) };
             if (TitleIcon != null && TitleIcon.Source != null)
                 left.Children.Add(new System.Windows.Controls.Image { Source = TitleIcon.Source, Width = 22, Height = 22, Margin = new Thickness(0, 0, 10, 0) });
-            left.Children.Add(new TextBlock { Text = "Azul Groove Music", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+            left.Children.Add(new TextBlock { Text = "Azul Groove Music", FontSize = 12.5, Foreground = (Brush)FindResource("Mute"), VerticalAlignment = VerticalAlignment.Center });
             bar.Children.Add(left);
             var x = new Button { Style = (Style)FindResource("CapBtn"), Content = "\uE8BB", HorizontalAlignment = HorizontalAlignment.Right, Tag = FindResource("CloseHover") };
             System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(x, true);
@@ -84,10 +67,71 @@ namespace AzulGroove
             grid.Children.Add(body);
             closeX = x;
 
-            win.Content = new Border { BorderBrush = outline, BorderThickness = new Thickness(1), Child = root };
-            win.Opacity = 0;
-            win.Loaded += (a, b) => win.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+            var frame = new Border { BorderBrush = ModernOutline(), BorderThickness = new Thickness(1), Child = root };
+            win.Content = frame;
+            ModernizeWindow(win, frame);
             return win;
+        }
+
+        // Fundo das janelas: degradê escuro, brilhos suaves e um fio de luz no topo
+        Grid ModernBackdrop()
+        {
+            Color cyan = (Color)FindResource("CyanColor");
+            Color azure = (Color)FindResource("AzureColor");
+            var root = new Grid { ClipToBounds = true };
+            root.Background = new LinearGradientBrush(new GradientStopCollection
+            {
+                new GradientStop(Tone(azure, 0.31), 0), new GradientStop(Tone(azure, 0.19), 0.55), new GradientStop(Tone(azure, 0.12), 1)
+            }, new Point(0.2, 0), new Point(0.8, 1));
+            root.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Width = 560, Height = 560, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, -260, -190, 0), IsHitTestVisible = false,
+                Fill = new RadialGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0x58, cyan.R, cyan.G, cyan.B), 0), new GradientStop(Color.FromArgb(0x00, cyan.R, cyan.G, cyan.B), 1) })
+            });
+            root.Children.Add(new System.Windows.Shapes.Ellipse
+            {
+                Width = 520, Height = 520, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
+                Margin = new Thickness(-230, 0, 0, -300), IsHitTestVisible = false,
+                Fill = new RadialGradientBrush(new GradientStopCollection { new GradientStop(Color.FromArgb(0x66, azure.R, azure.G, azure.B), 0), new GradientStop(Color.FromArgb(0x00, azure.R, azure.G, azure.B), 1) })
+            });
+            root.Children.Add(new System.Windows.Shapes.Rectangle
+            {
+                Height = 2, VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false,
+                Fill = new LinearGradientBrush(new GradientStopCollection
+                {
+                    new GradientStop(Color.FromArgb(0x00, cyan.R, cyan.G, cyan.B), 0), new GradientStop(cyan, 0.5), new GradientStop(Color.FromArgb(0x00, azure.R, azure.G, azure.B), 1)
+                }, 0)
+            });
+            return root;
+        }
+
+        // Contorno de vidro: mais claro em cima, some embaixo
+        static Brush ModernOutline() => new LinearGradientBrush(new GradientStopCollection
+        {
+            new GradientStop(Color.FromArgb(0x55, 0xBE, 0xE3, 0xFF), 0), new GradientStop(Color.FromArgb(0x22, 0x78, 0xAA, 0xFF), 0.4), new GradientStop(Color.FromArgb(0x14, 0x78, 0xAA, 0xFF), 1)
+        }, new Point(0, 0), new Point(0, 1));
+
+        // Cantos arredondados (Windows 11) e entrada suave: aparece e cresce um pouco
+        void ModernizeWindow(Window win, FrameworkElement content)
+        {
+            win.SourceInitialized += (a, b) =>
+            {
+                try { int round = 2; DwmSetWindowAttribute(new WindowInteropHelper(win).Handle, 33, ref round, sizeof(int)); }   // DWMWA_WINDOW_CORNER_PREFERENCE = arredondado
+                catch { }
+            };
+            var scale = new ScaleTransform(0.96, 0.96);
+            content.RenderTransformOrigin = new Point(0.5, 0.5);
+            content.RenderTransform = scale;
+            win.Opacity = 0;
+            win.Loaded += (a, b) =>
+            {
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                var dur = TimeSpan.FromMilliseconds(260);
+                win.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
+                scale.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(0.96, 1, dur) { EasingFunction = ease });
+                scale.BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.96, 1, dur) { EasingFunction = ease });
+            };
         }
 
         // Tira a marcação de Markdown do texto do release (títulos, negrito, código) e limita o tamanho

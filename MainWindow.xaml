@@ -2,7 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Azul Groove Music" Icon="icon.ico" Width="1280" Height="800" MinWidth="980" MinHeight="640"
-        WindowStartupLocation="CenterScreen" WindowState="Maximized" Background="{StaticResource Abyss}" UseLayoutRounding="True" SnapsToDevicePixels="True"
+        WindowStartupLocation="CenterScreen" WindowState="Maximized" Background="{DynamicResource Abyss}" UseLayoutRounding="True" SnapsToDevicePixels="True"
         Foreground="{StaticResource Foam}" FontFamily="Segoe UI Variable Text, Segoe UI"
         AllowDrop="True" Drop="Window_Drop" PreviewKeyDown="Window_KeyDown" PreviewMouseMove="Window_MouseMove"
         StateChanged="Window_StateChanged" Closing="Window_Closing" Loaded="Window_Loaded">
@@ -77,33 +77,46 @@
         </ItemsControl.ItemsPanel>
       </ItemsControl>
     </DataTemplate>
+    <DataTemplate x:Key="RecCardT">
+                      <StackPanel Width="176" Margin="0,0,14,4">
+                        <Grid Width="176" Height="99">
+                          <Button Click="YtResultListen_Click" IsEnabled="{Binding CanListen}" ToolTip="Toca agora, sem baixar" Cursor="Hand" Padding="0" BorderThickness="0" Background="Transparent" Focusable="False">
+                            <Button.Template><ControlTemplate TargetType="Button"><ContentPresenter/></ControlTemplate></Button.Template>
+                            <Grid Width="176" Height="99">
+                              <Border CornerRadius="10" Background="#14325F"><Border CornerRadius="10"><Border.Background><ImageBrush ImageSource="{Binding Thumb}" Stretch="UniformToFill"/></Border.Background></Border></Border>
+                              <Border HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="6" Padding="5,1" CornerRadius="4" Background="#CC000000">
+                                <TextBlock Text="{Binding Duration}" FontSize="11" FontWeight="SemiBold" Foreground="White"/>
+                              </Border>
+                            </Grid>
+                          </Button>
+                          <Button Style="{StaticResource PillBtn}" Width="30" Height="30" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" ToolTip="Baixar áudio (MP3)" IsEnabled="{Binding CanDownload}" Click="YtResultAudio_Click" Content="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="13"/>
+                          <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="6,2" CornerRadius="4" Background="{DynamicResource PanelCC}" IsHitTestVisible="False">
+                            <Border.Style><Style TargetType="Border"><Style.Triggers><DataTrigger Binding="{Binding State}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Border.Style>
+                            <TextBlock Text="{Binding State}" FontSize="11" Foreground="{DynamicResource Cyan}"/>
+                          </Border>
+                        </Grid>
+                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource Foam}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36" Margin="0,7,0,0"/>
+                        <TextBlock Text="{Binding Channel}" FontSize="12" Foreground="{StaticResource Mute}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                      </StackPanel>
+                    </DataTemplate>
   </Window.Resources>
 
-  <Grid x:Name="Root">
-    <Grid.Background>
-      <RadialGradientBrush Center="0.78,0" GradientOrigin="0.78,0" RadiusX="0.95" RadiusY="0.95">
-        <GradientStop Color="#123A85" Offset="0"/><GradientStop Color="#0A2150" Offset="0.45"/><GradientStop Color="#050E24" Offset="1"/>
-      </RadialGradientBrush>
-    </Grid.Background>
+  <Grid x:Name="Root" Background="{DynamicResource BgGrad}">
     <!-- Luzes azuis à deriva: gradientes prontos (sem blur) e em cache, bem leves -->
     <Grid IsHitTestVisible="False" ClipToBounds="True">
-      <Ellipse Width="900" Height="900" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="180,-430,0,0">
-        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#A03B82FF" Offset="0"/><GradientStop Color="#003B82FF" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      <Ellipse Fill="{DynamicResource GlowA}" Width="900" Height="900" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="180,-430,0,0">
         <Ellipse.CacheMode><BitmapCache RenderAtScale="0.4"/></Ellipse.CacheMode>
         <Ellipse.RenderTransform><TranslateTransform x:Name="ShA"/></Ellipse.RenderTransform>
       </Ellipse>
-      <Ellipse Width="780" Height="780" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-220,-280">
-        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#8000B7FF" Offset="0"/><GradientStop Color="#0000B7FF" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      <Ellipse Fill="{DynamicResource GlowB}" Width="780" Height="780" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-220,-280">
         <Ellipse.CacheMode><BitmapCache RenderAtScale="0.4"/></Ellipse.CacheMode>
         <Ellipse.RenderTransform><TranslateTransform x:Name="ShB"/></Ellipse.RenderTransform>
       </Ellipse>
-      <Ellipse Width="720" Height="720" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-200,0,0,-300">
-        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#702F8CFF" Offset="0"/><GradientStop Color="#002F8CFF" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      <Ellipse Fill="{DynamicResource GlowC}" Width="720" Height="720" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-200,0,0,-300">
         <Ellipse.CacheMode><BitmapCache RenderAtScale="0.4"/></Ellipse.CacheMode>
         <Ellipse.RenderTransform><TranslateTransform x:Name="ShC"/></Ellipse.RenderTransform>
       </Ellipse>
-      <Ellipse Width="640" Height="640" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-260,-120,0">
-        <Ellipse.Fill><RadialGradientBrush><GradientStop Color="#604FD1FF" Offset="0"/><GradientStop Color="#004FD1FF" Offset="1"/></RadialGradientBrush></Ellipse.Fill>
+      <Ellipse Fill="{DynamicResource GlowD}" Width="640" Height="640" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-260,-120,0">
         <Ellipse.CacheMode><BitmapCache RenderAtScale="0.4"/></Ellipse.CacheMode>
         <Ellipse.RenderTransform><TranslateTransform x:Name="ShD"/></Ellipse.RenderTransform>
       </Ellipse>
@@ -129,7 +142,7 @@
       <Grid Grid.Row="1">
         <Grid.ColumnDefinitions><ColumnDefinition x:Name="SideCol" Width="290"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
-        <Border x:Name="Side" Grid.Column="0" Background="#99061431" BorderBrush="#1A78AAFF" BorderThickness="0,0,1,0">
+        <Border x:Name="Side" Grid.Column="0" Background="{DynamicResource Side99}" BorderBrush="#1A78AAFF" BorderThickness="0,0,1,0">
           <Grid>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <Border Margin="16,10,16,14" CornerRadius="12" Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" Height="40">
@@ -142,6 +155,7 @@
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,0,6">
             <StackPanel>
               <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" GroupName="nav" Uid="0" Tag="&#xE80F;" Content="Início" IsChecked="True" Checked="Nav_Checked"/>
+              <RadioButton x:Name="NavRecs" Style="{StaticResource Nav}" GroupName="nav" Uid="11" Tag="&#xE734;" Content="Recomendados" Checked="Nav_Checked"/>
               <RadioButton x:Name="NavMusic" Style="{StaticResource Nav}" GroupName="nav" Uid="1" Tag="&#xE8D6;" Content="Biblioteca de músicas" Checked="Nav_Checked"/>
               <RadioButton x:Name="NavVideo" Style="{StaticResource Nav}" GroupName="nav" Uid="2" Tag="&#xE714;" Content="Biblioteca de vídeos" Checked="Nav_Checked"/>
               <RadioButton x:Name="NavArtists" Style="{StaticResource Nav}" GroupName="nav" Uid="7" Tag="&#xE77B;" Content="Artistas" Checked="Nav_Checked" Click="NavGroup_Click"/>
@@ -189,28 +203,54 @@
                 <Button Style="{StaticResource PillBtn}" Content="Abrir arquivo(s)" Click="Files_Click"/>
               </StackPanel>
             </Grid>
+            <StackPanel Grid.Row="1">
+            <!-- Vídeos recomendados (só no Início) -->
+            <StackPanel x:Name="HomeRecPanel" Visibility="Collapsed" Margin="2,0,16,14">
+              <Grid>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                  <TextBlock Text="Vídeos recomendados" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}"/>
+                  <TextBlock x:Name="HomeRecStatus" FontSize="12" Foreground="{StaticResource Mute}" VerticalAlignment="Center" Margin="12,1,0,0"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <Button x:Name="HomeRecToggle" Style="{StaticResource PillBtn}" Padding="12,4" FontSize="12" Content="Ocultar" ToolTip="Recolher ou mostrar a fileira" Click="HomeRecToggle_Click" Margin="0,0,8,0"/>
+                  <Button Style="{StaticResource PillBtn}" Padding="12,4" FontSize="12" Content="Atualizar" ToolTip="Buscar outras recomendações" Click="HomeRecRefresh_Click"/>
+                </StackPanel>
+              </Grid>
+              <ScrollViewer x:Name="HomeRecScroll" Margin="0,10,0,0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" PreviewMouseWheel="HomeRecScroll_Wheel">
+                <ItemsControl x:Name="HomeRecList" Focusable="False" ItemTemplate="{StaticResource RecCardT}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+
+                </ItemsControl>
+              </ScrollViewer>
+            </StackPanel>
             <!-- Resultados do YouTube (busca) -->
-            <Border x:Name="YtSearchPanel" Grid.Row="1" Visibility="Collapsed" Margin="2,0,16,14" Padding="14,10" CornerRadius="12" Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1">
+            <Border x:Name="YtSearchPanel" Visibility="Collapsed" Margin="2,0,16,14" Padding="14,10" CornerRadius="12" Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1">
               <StackPanel>
                 <Grid>
-                  <TextBlock Text="No YouTube" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}"/>
+                  <TextBlock x:Name="YtSearchTitle" Text="No YouTube" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}"/>
                   <TextBlock x:Name="YtSearchStatus" HorizontalAlignment="Right" FontSize="12" Foreground="{StaticResource Mute}"/>
                 </Grid>
-                <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,8,0,0">
+                <ScrollViewer MaxHeight="312" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,8,0,0">
                   <ItemsControl x:Name="YtResults" Focusable="False">
                     <ItemsControl.ItemTemplate>
                       <DataTemplate>
                         <Grid Margin="0,3,10,3">
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                          <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <Border Width="96" Height="54" CornerRadius="8" Background="#14325F" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <Grid>
+                              <Border CornerRadius="8"><Border.Background><ImageBrush ImageSource="{Binding Thumb}" Stretch="UniformToFill"/></Border.Background></Border>
+                              <TextBlock Text="{Binding ThumbGlyph}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource Cyan}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                          </Border>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                             <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Foam}" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{StaticResource Mute}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                           </StackPanel>
-                          <TextBlock Grid.Column="1" Text="{Binding State}" FontSize="12" Foreground="{DynamicResource Cyan}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                          <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                          <TextBlock Grid.Column="2" Text="{Binding State}" FontSize="12" Foreground="{DynamicResource Cyan}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                          <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                             <Button Style="{StaticResource PillBtn}" Padding="12,6" FontSize="12" Content="Ouvir" ToolTip="Toca agora, sem baixar" IsEnabled="{Binding CanListen}" Click="YtResultListen_Click" Margin="0,0,8,0"/>
                             <Button Style="{StaticResource PillBtn}" Padding="12,6" FontSize="12" Content="Baixar áudio" ToolTip="Baixa como MP3 para o aparelho" IsEnabled="{Binding CanDownload}" Click="YtResultAudio_Click" Margin="0,0,8,0"/>
-                            <Button Style="{StaticResource PillBtn}" Padding="12,6" FontSize="12" Content="Vídeo" ToolTip="Baixa o vídeo em MP4 para o aparelho" IsEnabled="{Binding CanDownload}" Click="YtResultVideo_Click"/>
+                            <Button Style="{StaticResource PillBtn}" Padding="12,6" FontSize="12" Content="Vídeo" ToolTip="Baixa o vídeo em MP4 para o aparelho" Visibility="{Binding VideoVisibility}" IsEnabled="{Binding CanDownload}" Click="YtResultVideo_Click"/>
                           </StackPanel>
                         </Grid>
                       </DataTemplate>
@@ -219,6 +259,7 @@
                 </ScrollViewer>
               </StackPanel>
             </Border>
+            </StackPanel>
             <ListBox x:Name="Cards" VirtualizingPanel.ScrollUnit="Pixel" Grid.Row="2" Background="Transparent" BorderThickness="0" Margin="2,4,0,20"
                      ItemsPanel="{StaticResource VirtualizedRows}" ItemTemplate="{StaticResource CardRowT}"
                      ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True"
@@ -627,7 +668,7 @@
                           <CheckBox x:Name="PrefAutoQueue" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefAutoQueue_Click"/>
                         </Grid>
                       </Border>
-                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0">
+                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                         <Grid>
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
@@ -635,6 +676,31 @@
                             <TextBlock Text="Ao pesquisar, mostra resultados do YouTube e deixa baixar a música (MP3) ou o vídeo para o aparelho. Usa a internet e envia o texto da busca ao YouTube." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                           </StackPanel>
                           <CheckBox x:Name="PrefYtSearch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefYtSearch_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Vídeos recomendados no Início" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Mostra no Início uma fileira de vídeos do YouTube parecidos com o que você ouve e com os gostos que marcou. Usa a internet e envia ao YouTube só termos de busca (nomes de artistas e estilos)." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefHomeRecs" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefHomeRecs_Click"/>
+                        </Grid>
+                      </Border>
+                    </StackPanel>
+                  </Border>
+                  <TextBlock Text="Outros serviços de música" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,8"/>
+                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
+                    <StackPanel>
+                      <Border Padding="18,14" BorderThickness="0">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Buscar também no SoundCloud" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Ao pesquisar, mostra também faixas do SoundCloud: dá para ouvir na hora ou baixar o áudio (MP3). Funciona sozinho, sem conta. Usa a internet e envia o texto da busca ao SoundCloud. Faixas só para assinantes podem tocar apenas um trecho." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefScSearch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefScSearch_Click"/>
                         </Grid>
                       </Border>
                     </StackPanel>
@@ -790,7 +856,43 @@
                     </StackPanel>
                   </Grid>
                 </Border>
-                <TextBlock Text="Atualizações" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,10,0,8"/>
+                <!-- Guias do Sobre: Atualizações, Novidades e Créditos -->
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                  <StackPanel.Resources>
+                    <Style x:Key="AboutTab" TargetType="RadioButton">
+                      <Setter Property="Foreground" Value="{StaticResource Mute}"/>
+                      <Setter Property="FontSize" Value="13.5"/>
+                      <Setter Property="FontWeight" Value="SemiBold"/>
+                      <Setter Property="Cursor" Value="Hand"/>
+                      <Setter Property="Margin" Value="0,0,8,0"/>
+                      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+                      <Setter Property="Template">
+                        <Setter.Value>
+                          <ControlTemplate TargetType="RadioButton">
+                            <Border x:Name="b" CornerRadius="12" Padding="18,9" Background="#14FFFFFF" BorderBrush="#2078AAFF" BorderThickness="1">
+                              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <ControlTemplate.Triggers>
+                              <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="#24FFFFFF"/>
+                                <Setter Property="Foreground" Value="{StaticResource Foam}"/>
+                              </Trigger>
+                              <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="b" Property="Background" Value="{DynamicResource Az44}"/>
+                                <Setter TargetName="b" Property="BorderBrush" Value="{DynamicResource Cyan}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource Cyan}"/>
+                              </Trigger>
+                            </ControlTemplate.Triggers>
+                          </ControlTemplate>
+                        </Setter.Value>
+                      </Setter>
+                    </Style>
+                  </StackPanel.Resources>
+                  <RadioButton Style="{StaticResource AboutTab}" GroupName="AboutTabs" Content="Atualizações" Tag="upd" IsChecked="True" Click="AboutTab_Click"/>
+                  <RadioButton Style="{StaticResource AboutTab}" GroupName="AboutTabs" Content="Novidades" Tag="news" Click="AboutTab_Click"/>
+                  <RadioButton Style="{StaticResource AboutTab}" GroupName="AboutTabs" Content="Créditos" Tag="cred" Click="AboutTab_Click"/>
+                </StackPanel>
+                <StackPanel x:Name="AboutTabUpd">
                 <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,6">
                   <StackPanel>
                         <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
@@ -853,7 +955,9 @@
                   </StackPanel>
                 </Border>
                 <TextBlock x:Name="UpdStatusTxt" FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="2,0,0,10"/>
-                <TextBlock Text="Componentes e créditos" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,10,0,8"/>
+                </StackPanel>
+                <StackPanel x:Name="AboutTabNews" Visibility="Collapsed"/>
+                <StackPanel x:Name="AboutTabCred" Visibility="Collapsed">
                 <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,12">
                   <StackPanel>
                       <Border Padding="18,13" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
@@ -908,6 +1012,52 @@
                   </StackPanel>
                 </Border>
                 <TextBlock Text="Cada componente segue a licença de seus autores. O Azul Groove Music não é afiliado ao YouTube, Google ou VideoLAN. Baixe apenas conteúdo que você tem direito de baixar." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="2,4,0,16"/>
+                </StackPanel>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+
+          <!-- Recomendados -->
+          <Grid x:Name="RecsView" Visibility="Collapsed" Margin="40,18,24,0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <StackPanel Margin="0,0,16,22">
+              <TextBlock Text="Recomendados" FontSize="40" FontWeight="SemiBold"/>
+              <TextBlock Text="Escolhidos pelo que você ouve e pelos seus gostos" FontSize="17" FontWeight="SemiBold" Margin="2,26,0,0"/>
+            </StackPanel>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+              <StackPanel Margin="0,0,16,24">
+                <Grid Margin="2,0,0,12">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Em alta agora" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}"/>
+                    <TextBlock x:Name="TrendStatus" FontSize="12" Foreground="{StaticResource Mute}" VerticalAlignment="Center" Margin="12,1,0,0"/>
+                  </StackPanel>
+                  <Button Style="{StaticResource PillBtn}" Padding="14,5" FontSize="12" Content="Atualizar" ToolTip="Buscar o que está em alta" HorizontalAlignment="Right" Click="TrendRefresh_Click"/>
+                </Grid>
+                <ItemsControl x:Name="TrendYtList" Focusable="False" ItemTemplate="{StaticResource RecCardT}" Margin="0,0,0,18">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <Grid Margin="2,0,0,12">
+                  <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="No YouTube para você" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}"/>
+                    <TextBlock x:Name="RecsStatus" FontSize="12" Foreground="{StaticResource Mute}" VerticalAlignment="Center" Margin="12,1,0,0"/>
+                  </StackPanel>
+                  <Button Style="{StaticResource PillBtn}" Padding="14,5" FontSize="12" Content="Atualizar" ToolTip="Buscar outras recomendações" HorizontalAlignment="Right" Click="HomeRecRefresh_Click"/>
+                </Grid>
+                <ItemsControl x:Name="RecsYtList" Focusable="False" ItemTemplate="{StaticResource RecCardT}" Margin="0,0,0,18">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <StackPanel x:Name="RecsTopPanel" Margin="0,0,0,8">
+                  <TextBlock Text="Mais ouvidas por você" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,12"/>
+                  <ItemsControl x:Name="RecsTopList" Focusable="False" ItemTemplate="{StaticResource CardT}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+                </StackPanel>
+                <StackPanel x:Name="RecsOldPanel" Margin="0,0,0,8">
+                  <TextBlock Text="Faz tempo que você não ouve" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,12"/>
+                  <ItemsControl x:Name="RecsOldList" Focusable="False" ItemTemplate="{StaticResource CardT}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+                </StackPanel>
+                <StackPanel x:Name="RecsNewPanel" Margin="0,0,0,8">
+                  <TextBlock Text="Ainda não ouvidas" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,12"/>
+                  <ItemsControl x:Name="RecsNewList" Focusable="False" ItemTemplate="{StaticResource CardT}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
+                </StackPanel>
               </StackPanel>
             </ScrollViewer>
           </Grid>
@@ -985,7 +1135,7 @@
       </Grid>
 
       <!-- Barra de reprodução -->
-      <Border x:Name="Bar" Grid.Row="2" Background="#EA061431" BorderBrush="#2078AAFF" BorderThickness="0,1,0,0" Padding="24,10,24,14">
+      <Border x:Name="Bar" Grid.Row="2" Background="{DynamicResource SideEA}" BorderBrush="#2078AAFF" BorderThickness="0,1,0,0" Padding="24,10,24,14">
         <Border.RenderTransform><TranslateTransform x:Name="BarShift"/></Border.RenderTransform>
         <Grid>
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -1050,13 +1200,13 @@
       </Border>
 
       <Popup x:Name="SpdPop" PlacementTarget="{Binding ElementName=SpdBtn}" Placement="Top" VerticalOffset="-10" StaysOpen="False" AllowsTransparency="True" PopupAnimation="None" Opened="Pop_Opened">
-        <Border Background="#F20A1F4A" BorderBrush="#554F8CFF" BorderThickness="1" CornerRadius="14" Padding="8" RenderTransformOrigin="0.5,1">
+        <Border Background="{DynamicResource PanelF2}" BorderBrush="#554F8CFF" BorderThickness="1" CornerRadius="14" Padding="8" RenderTransformOrigin="0.5,1">
           <Border.RenderTransform><ScaleTransform ScaleX="0.9" ScaleY="0.9"/></Border.RenderTransform>
           <UniformGrid x:Name="SpdGrid" Columns="2" Width="200"/>
         </Border>
       </Popup>
       <Popup x:Name="MorePop" PlacementTarget="{Binding ElementName=MoreBtn}" Placement="Top" VerticalOffset="-10" StaysOpen="False" AllowsTransparency="True" PopupAnimation="None" Opened="Pop_Opened">
-        <Border Background="#F20A1F4A" BorderBrush="#554F8CFF" BorderThickness="1" CornerRadius="14" Padding="8" RenderTransformOrigin="0.5,1">
+        <Border Background="{DynamicResource PanelF2}" BorderBrush="#554F8CFF" BorderThickness="1" CornerRadius="14" Padding="8" RenderTransformOrigin="0.5,1">
           <Border.RenderTransform><ScaleTransform ScaleX="0.9" ScaleY="0.9"/></Border.RenderTransform>
           <StackPanel Width="300">
             <Button Style="{StaticResource MenuBtn}" Click="Aspect_Click"><StackPanel Orientation="Horizontal"><TextBlock Text="&#xE799;" FontFamily="Segoe MDL2 Assets" Foreground="{DynamicResource Cyan}" Width="28" VerticalAlignment="Center"/><TextBlock x:Name="AspectTxt" Foreground="{StaticResource Foam}" Text="Proporção da tela: Auto"/></StackPanel></Button>
@@ -1078,7 +1228,7 @@
         </Border>
       </Popup>
       <Popup x:Name="ToastPop" PlacementTarget="{Binding ElementName=Root}" Placement="Center" VerticalOffset="-220" StaysOpen="True" AllowsTransparency="True" PopupAnimation="Fade" IsHitTestVisible="False" Opened="Toast_Opened">
-        <Border Background="#E60A1F4A" BorderBrush="{DynamicResource Cy66}" BorderThickness="1" CornerRadius="12" Padding="22,10">
+        <Border Background="{DynamicResource PanelE6}" BorderBrush="{DynamicResource Cy66}" BorderThickness="1" CornerRadius="12" Padding="22,10">
           <TextBlock x:Name="ToastTxt" Foreground="{StaticResource Foam}" FontSize="16" FontWeight="SemiBold" MaxWidth="600" TextTrimming="CharacterEllipsis"/>
         </Border>
       </Popup>

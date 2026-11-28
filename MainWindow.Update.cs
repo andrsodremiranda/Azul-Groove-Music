@@ -194,33 +194,14 @@ namespace AzulGroove
             };
             System.Windows.Shell.WindowChrome.SetWindowChrome(win, new System.Windows.Shell.WindowChrome
             {
-                CaptionHeight = 44, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(0),
+                CaptionHeight = 48, ResizeBorderThickness = new Thickness(6), GlassFrameThickness = new Thickness(0),
                 CornerRadius = new CornerRadius(0), UseAeroCaptionButtons = false
             });
 
-            // Fundo com o mesmo brilho azul do app
-            var root = new Grid();
-            root.Children.Add(new System.Windows.Shapes.Ellipse
-            {
-                Width = 560, Height = 560, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, -220, -140, 0), IsHitTestVisible = false,
-                Fill = new RadialGradientBrush(new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0x60, 0x4F, 0xD1, 0xFF), 0), new GradientStop(Color.FromArgb(0x00, 0x4F, 0xD1, 0xFF), 1)
-                })
-            });
-            root.Children.Add(new System.Windows.Shapes.Ellipse
-            {
-                Width = 520, Height = 520, HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom,
-                Margin = new Thickness(-180, 0, 0, -260), IsHitTestVisible = false,
-                Fill = new RadialGradientBrush(new GradientStopCollection
-                {
-                    new GradientStop(Color.FromArgb(0x70, 0x2F, 0x8C, 0xFF), 0), new GradientStop(Color.FromArgb(0x00, 0x2F, 0x8C, 0xFF), 1)
-                })
-            });
+            var root = ModernBackdrop();
 
             var grid = new Grid();
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(44) });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             root.Children.Add(grid);
@@ -230,7 +211,7 @@ namespace AzulGroove
             var left = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 0, 0) };
             if (TitleIcon != null && TitleIcon.Source != null)
                 left.Children.Add(new System.Windows.Controls.Image { Source = TitleIcon.Source, Width = 22, Height = 22, Margin = new Thickness(0, 0, 10, 0) });
-            left.Children.Add(new TextBlock { Text = "Azul Groove Music", FontSize = 13, VerticalAlignment = VerticalAlignment.Center });
+            left.Children.Add(new TextBlock { Text = "Azul Groove Music", FontSize = 12.5, Foreground = mute, VerticalAlignment = VerticalAlignment.Center });
             bar.Children.Add(left);
             var closeX = new Button
             {
@@ -304,11 +285,9 @@ namespace AzulGroove
             Grid.SetRow(close, 2);
             grid.Children.Add(close);
 
-            win.Content = new Border { BorderBrush = cardBorder, BorderThickness = new Thickness(1), Child = root };
-
-            // Entrada suave
-            win.Opacity = 0;
-            win.Loaded += (a, b) => win.BeginAnimation(UIElement.OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)));
+            var frame = new Border { BorderBrush = ModernOutline(), BorderThickness = new Thickness(1), Child = root };
+            win.Content = frame;
+            ModernizeWindow(win, frame);
             win.ShowDialog();
         }
     }

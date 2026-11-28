@@ -63,10 +63,11 @@ namespace AzulGroove
             };
             if (primary)
             {
-                b.Background = grad; b.Padding = new Thickness(26, 11, 26, 11); b.FontWeight = FontWeights.SemiBold;
-                b.Template = ParseButtonTemplate("<Border x:Name='b' CornerRadius='12' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>" +
-                    "<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.88'/></Trigger>" +
+                b.Background = grad; b.Padding = new Thickness(30, 12, 30, 12); b.FontWeight = FontWeights.SemiBold;
+                b.Template = ParseButtonTemplate("<Border x:Name='b' CornerRadius='14' Background='{TemplateBinding Background}' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>" +
+                    "<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.92'/></Trigger><Trigger Property='IsPressed' Value='True'><Setter TargetName='b' Property='Opacity' Value='0.75'/></Trigger>" +
                     "<Trigger Property='IsEnabled' Value='False'><Setter TargetName='b' Property='Opacity' Value='0.4'/></Trigger></ControlTemplate.Triggers>");
+                b.Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = (Color)FindResource("CyanColor"), BlurRadius = 20, ShadowDepth = 0, Opacity = 0.38 };
             }
             else if (flat)
             {

@@ -23,7 +23,37 @@ namespace AzulGroove
         public string Title { get; set; }
         public string Channel { get; set; }
         public string Duration { get; set; }
-        public string Subtitle => string.Join("  ·  ", new[] { Channel, Duration }.Where(x => !string.IsNullOrWhiteSpace(x)));
+        public string Source { get; set; } = "yt";   // "yt" = YouTube, "sc" = SoundCloud
+        string url;
+        public string Url { get => url ?? (IsSoundCloud ? null : "https://www.youtube.com/watch?v=" + Id); set => url = value; }   // endereço da faixa (o yt-dlp entende os dois)
+        public bool IsSoundCloud => Source == "sc";
+        public string Key => (IsSoundCloud ? "sc:" : string.Empty) + Id;   // chave do cache do endereço de áudio
+        public string SourceLabel => IsSoundCloud ? "SoundCloud" : "YouTube";
+        public string ThumbGlyph => IsSoundCloud ? "SC" : string.Empty;   // o SoundCloud não tem miniatura de endereço fixo: mostra a sigla
+        public Visibility VideoVisibility => IsSoundCloud ? Visibility.Collapsed : Visibility.Visible;   // SoundCloud só tem áudio
+        public string CoverUrl => IsSoundCloud ? null : "https://i.ytimg.com/vi/" + Id + "/hqdefault.jpg";   // capa usada no player quando você clica em Ouvir
+
+        // Miniatura do vídeo na lista (endereço fixo do YouTube: não precisa de busca extra no yt-dlp); baixa em segundo plano
+        System.Windows.Media.ImageSource thumb;
+        public System.Windows.Media.ImageSource Thumb
+        {
+            get
+            {
+                if (thumb != null || string.IsNullOrEmpty(Id) || IsSoundCloud) return thumb;
+                try
+                {
+                    var img = new System.Windows.Media.Imaging.BitmapImage();
+                    img.BeginInit();
+                    img.UriSource = new Uri("https://i.ytimg.com/vi/" + Id + "/mqdefault.jpg");
+                    img.DecodePixelWidth = 192;
+                    img.EndInit();
+                    thumb = img;
+                }
+                catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not load YouTube thumbnail: " + ex.Message); }
+                return thumb;
+            }
+        }
+        public string Subtitle => string.Join("  ·  ", new[] { IsSoundCloud ? "SoundCloud" : null, Channel, Duration }.Where(x => !string.IsNullOrWhiteSpace(x)));
         public string State { get => state; set { if (state == value) return; state = value; Raise(nameof(State)); } }
         public bool CanDownload { get => canDownload; set { if (canDownload == value) return; canDownload = value; Raise(nameof(CanDownload)); } }
         public bool CanListen { get => canListen; set { if (canListen == value) return; canListen = value; Raise(nameof(CanListen)); } }
@@ -36,6 +66,8 @@ namespace AzulGroove
         public string Title { get; set; }
         public string Channel { get; set; }
         public string Duration { get; set; }
+        public string Source { get; set; }   // vazio nos caches antigos = YouTube
+        public string Url { get; set; }
     }
 
     sealed class YtCacheEntry
@@ -60,7 +92,7 @@ namespace AzulGroove
         const int YtCacheMax = 40;
         Dictionary<string, YtCacheEntry> ytCache;
 
-        static string YtKey(string q) => Regex.Replace(q.Trim().ToLowerInvariant(), @"\s+", " ");
+        string YtKey(string q) => Regex.Replace(q.Trim().ToLowerInvariant(), @"\s+", " ") + (prefs.YtSearch ? "|yt" : string.Empty) + (prefs.ScSearch ? "|sc" : string.Empty);
 
         void LoadYtCache()
         {
@@ -94,7 +126,7 @@ namespace AzulGroove
             ytCache[YtKey(q)] = new YtCacheEntry
             {
                 Ticks = DateTime.UtcNow.Ticks,
-                Items = found.Select(r => new YtCacheItem { Id = r.Id, Title = r.Title, Channel = r.Channel, Duration = r.Duration }).ToList()
+                Items = found.Select(r => new YtCacheItem { Id = r.Id, Title = r.Title, Channel = r.Channel, Duration = r.Duration, Source = r.Source, Url = r.IsSoundCloud ? r.Url : null }).ToList()
             };
             while (ytCache.Count > YtCacheMax)
             {
@@ -139,7 +171,7 @@ namespace AzulGroove
         {
             if (YtSearchPanel == null) return;
             string q = Search.Text.Trim();
-            if (!prefs.YtSearch || q.Length < 2)
+            if ((!prefs.YtSearch && !prefs.ScSearch) || q.Length < 2)
             {
                 YtSearchCancel();
                 ytSearchTimer?.Stop();
@@ -154,31 +186,46 @@ namespace AzulGroove
                 ytSearchTimer.Tick += async (a, b) => { ytSearchTimer.Stop(); await YtSearchRunAsync(); };
             }
             YtSearchPanel.Visibility = Visibility.Visible;
+            YtSearchTitle.Text = T.Get(prefs.YtSearch && prefs.ScSearch ? "No YouTube e SoundCloud" : prefs.ScSearch ? "No SoundCloud" : "No YouTube");
             if (q == ytSearchLast) return;
             if (TryYtCache(q, out List<YtCacheItem> cached))   // já buscou isso antes: aparece na hora, sem rodar o yt-dlp
             {
                 YtSearchCancel();
                 ytSearchTimer.Stop();
                 ytResults.Clear();
-                foreach (var c in cached) ytResults.Add(new YtResult { Id = c.Id, Title = c.Title, Channel = c.Channel, Duration = c.Duration });
+                foreach (var c in cached) ytResults.Add(new YtResult { Id = c.Id, Title = c.Title, Channel = c.Channel, Duration = c.Duration, Source = string.IsNullOrEmpty(c.Source) ? "yt" : c.Source, Url = c.Url });
                 ytSearchLast = q;
                 YtSearchStatus.Text = T.Get(ytResults.Count + " resultados (salvos)");
-                YtPrefetch(ytResults.Select(x => x.Id).ToList());
+                YtPrefetch(ytResults.ToList());
                 return;
             }
-            YtSearchStatus.Text = T.Get("Buscando no YouTube...");
+            YtSearchStatus.Text = T.Get(YtSearchingText());
             ytSearchTimer.Stop(); ytSearchTimer.Start();
+        }
+
+        string YtSearchingText() => prefs.YtSearch && prefs.ScSearch ? "Buscando no YouTube e no SoundCloud..." : prefs.ScSearch ? "Buscando no SoundCloud..." : "Buscando no YouTube...";
+
+        static readonly Regex ScIdRx = new Regex(@"^\d{1,15}$", RegexOptions.Compiled);
+
+        // Põe o resultado na lista: YouTube primeiro, SoundCloud depois (cada um na ordem em que o yt-dlp entrega)
+        void YtAddResult(YtResult r)
+        {
+            if (r.IsSoundCloud) { ytResults.Add(r); return; }
+            int at = 0;
+            while (at < ytResults.Count && !ytResults[at].IsSoundCloud) at++;
+            ytResults.Insert(at, r);
         }
 
         async Task YtSearchRunAsync()
         {
             string q = Search.Text.Trim();
-            if (!prefs.YtSearch || q.Length < 2 || q == ytSearchLast) return;
+            if ((!prefs.YtSearch && !prefs.ScSearch) || q.Length < 2 || q == ytSearchLast) return;
             if (ytBusy) { YtSearchStatus.Text = T.Get("Aguarde a sincronização do YouTube terminar"); return; }
             YtSearchCancel();
             var cts = ytSearchCts = CancellationTokenSource.CreateLinkedTokenSource(ytDlCts.Token);
             CancellationToken ct = cts.Token;
-            YtSearchStatus.Text = T.Get("Buscando no YouTube...");
+            bool useYt = prefs.YtSearch, useSc = prefs.ScSearch;
+            YtSearchStatus.Text = T.Get(YtSearchingText());
             try
             {
                 string ytdlp = System.IO.Path.Combine(ToolsDir, "yt-dlp.exe");
@@ -187,59 +234,103 @@ namespace AzulGroove
                     YtSearchStatus.Text = T.Get("Preparando o YouTube pela primeira vez (pode demorar)...");
                     await EnsureYtToolsAsync(ct, false);
                     ct.ThrowIfCancellationRequested();
-                    YtSearchStatus.Text = T.Get("Buscando no YouTube...");
+                    YtSearchStatus.Text = T.Get(YtSearchingText());
                 }
 
                 var found = new List<YtResult>();
                 var seen = new HashSet<string>();
                 bool first = true;   // só mexida na thread da tela
-                var args = new[]
+
+                void Deliver(YtResult r)
                 {
-                    "ytsearch10:" + q, "--flat-playlist", "--no-warnings", "--ignore-errors", "--skip-download", "--ignore-config",
-                    "--socket-timeout", "10", "--extractor-retries", "1",
-                    "--print", "%(id)s\t%(title)s\t%(channel,uploader|)s\t%(duration_string|)s"
-                };
-                await RunYtAsync(args, line =>
-                {
-                    string[] p = line.Split('\t');
-                    if (p.Length < 2) return;
-                    string id = p[0].Trim();
-                    if (!YtIdRx.IsMatch(id)) return;
-                    var r = new YtResult
-                    {
-                        Id = id,
-                        Title = p[1].Trim(),
-                        Channel = p.Length > 2 ? p[2].Trim() : string.Empty,
-                        Duration = p.Length > 3 && p[3].Trim() != "NA" ? p[3].Trim() : string.Empty
-                    };
-                    lock (found) { if (!seen.Add(id)) return; found.Add(r); }
+                    lock (found) { if (!seen.Add(r.Key)) return; found.Add(r); }
                     UI(() =>   // cada resultado aparece assim que o yt-dlp o entrega
                     {
                         if (ct.IsCancellationRequested || Search.Text.Trim() != q) return;
                         if (first) { first = false; ytResults.Clear(); }
-                        ytResults.Add(r);
+                        YtAddResult(r);
                         YtSearchStatus.Text = T.Get(ytResults.Count + " resultados");
                     });
-                }, YtErrLine, ct);
+                }
+
+                var jobs = new List<Task>();
+                if (useYt)
+                {
+                    var args = new[]
+                    {
+                        "ytsearch10:" + q, "--flat-playlist", "--no-warnings", "--ignore-errors", "--skip-download", "--ignore-config",
+                        "--socket-timeout", "10", "--extractor-retries", "1",
+                        "--print", "%(id)s\t%(title)s\t%(channel,uploader|)s\t%(duration_string|)s"
+                    };
+                    jobs.Add(RunYtAsync(args, line =>
+                    {
+                        string[] p = line.Split('\t');
+                        if (p.Length < 2) return;
+                        string id = p[0].Trim();
+                        if (!YtIdRx.IsMatch(id)) return;
+                        Deliver(new YtResult
+                        {
+                            Id = id,
+                            Title = p[1].Trim(),
+                            Channel = p.Length > 2 ? p[2].Trim() : string.Empty,
+                            Duration = p.Length > 3 && p[3].Trim() != "NA" ? p[3].Trim() : string.Empty
+                        });
+                    }, YtErrLine, ct));
+                }
+                if (useSc)
+                {
+                    var args = new[]
+                    {
+                        "scsearch10:" + q, "--flat-playlist", "--no-warnings", "--ignore-errors", "--skip-download", "--ignore-config",
+                        "--socket-timeout", "10", "--extractor-retries", "1",
+                        "--print", "%(id)s\t%(title)s\t%(uploader,channel|)s\t%(duration_string|)s\t%(url,webpage_url|)s"
+                    };
+                    jobs.Add(RunYtAsync(args, line =>
+                    {
+                        string[] p = line.Split('\t');
+                        if (p.Length < 2) return;
+                        string id = p[0].Trim();
+                        if (!ScIdRx.IsMatch(id)) return;
+                        string link = p.Length > 4 ? p[4].Trim() : string.Empty;
+                        if (!link.StartsWith("http", StringComparison.OrdinalIgnoreCase) || link.IndexOf("soundcloud.com", StringComparison.OrdinalIgnoreCase) < 0)
+                            link = "https://api.soundcloud.com/tracks/" + id;   // o yt-dlp também aceita o endereço da API pelo número da faixa
+                        Deliver(new YtResult
+                        {
+                            Id = id,
+                            Source = "sc",
+                            Url = link,
+                            Title = p[1].Trim(),
+                            Channel = p.Length > 2 && p[2].Trim() != "NA" ? p[2].Trim() : string.Empty,
+                            Duration = p.Length > 3 && p[3].Trim() != "NA" ? p[3].Trim() : string.Empty
+                        });
+                    }, YtErrLine, ct));
+                }
+                // Uma fonte que falha (ex.: SoundCloud fora do ar) não derruba a outra
+                foreach (Task job in jobs)
+                {
+                    try { await job; }
+                    catch (OperationCanceledException) { throw; }
+                    catch (Exception ex) { App.LogError("Busca (uma das fontes)", ex); }
+                }
                 ct.ThrowIfCancellationRequested();
                 if (Search.Text.Trim() != q) return;   // o texto mudou durante a busca
 
                 List<YtResult> final;
-                lock (found) { final = found.ToList(); }
-                if (ytResults.Count != final.Count || !ytResults.Select(x => x.Id).SequenceEqual(final.Select(x => x.Id)))
+                lock (found) { final = found.Where(x => !x.IsSoundCloud).Concat(found.Where(x => x.IsSoundCloud)).ToList(); }
+                if (ytResults.Count != final.Count || !ytResults.Select(x => x.Key).SequenceEqual(final.Select(x => x.Key)))
                 {
                     ytResults.Clear();
                     foreach (var r in final) ytResults.Add(r);
                 }
                 ytSearchLast = q;
                 StoreYtCache(q, final);
-                YtSearchStatus.Text = T.Get(final.Count == 0 ? "Nada encontrado no YouTube" : final.Count + " resultados");
-                YtPrefetch(final.Select(x => x.Id));
+                YtSearchStatus.Text = T.Get(final.Count == 0 ? (useYt && useSc ? "Nada encontrado no YouTube nem no SoundCloud" : useSc ? "Nada encontrado no SoundCloud" : "Nada encontrado no YouTube") : final.Count + " resultados");
+                YtPrefetch(final);
             }
             catch (OperationCanceledException) { }
             catch (Exception ex)
             {
-                App.LogError("Busca no YouTube", ex);
+                App.LogError("Busca online", ex);
                 if (!ct.IsCancellationRequested) YtSearchStatus.Text = T.Get("Não foi possível buscar no YouTube (sem internet? tente atualizar pela página YouTube)");
             }
         }
@@ -258,6 +349,8 @@ namespace AzulGroove
             {
                 ct.ThrowIfCancellationRequested();
                 r.State = "Preparando...";
+                bool sc = r.IsSoundCloud;
+                if (sc) mode = 0;   // SoundCloud só tem áudio
                 string modeDir = System.IO.Path.Combine(ytFolder, mode == 0 ? "Audio" : "Video");
                 Directory.CreateDirectory(modeDir);
                 await EnsureYtToolsAsync(ct);
@@ -268,13 +361,13 @@ namespace AzulGroove
                     "--socket-timeout", "30", "--retries", "5", "--fragment-retries", "5",
                     "--windows-filenames", "--embed-metadata",
                     "--ffmpeg-location", ToolsDir,
-                    "-o", System.IO.Path.Combine(modeDir, "Avulsos", "%(title).100s [%(id)s].%(ext)s")
+                    "-o", System.IO.Path.Combine(modeDir, sc ? "SoundCloud" : "Avulsos", sc ? "%(title).100s [sc-%(id)s].%(ext)s" : "%(title).100s [%(id)s].%(ext)s")
                 };
                 if (mode == 0)
                     args.AddRange(new[] { "-f", "bestaudio/best", "-x", "--audio-format", "mp3", "--audio-quality", "0", "--embed-thumbnail", "--convert-thumbnails", "jpg" });
                 else
                     args.AddRange(new[] { "-f", "bv*[height<=1080][ext=mp4]+ba[ext=m4a]/b[height<=1080][ext=mp4]/bv*[height<=1080]+ba/b", "--merge-output-format", "mp4" });
-                args.Add("https://www.youtube.com/watch?v=" + r.Id);
+                args.Add(r.Url);
 
                 int lastPct = -1;
                 r.State = "Baixando...";
@@ -290,8 +383,17 @@ namespace AzulGroove
                         UI(() => r.State = "Convertendo...");
                 }, YtErrLine, ct);
 
-                Dictionary<string, string> byId = await Task.Run(() => IndexYtFiles(modeDir), ct);
-                if (byId.TryGetValue(r.Id, out string path))
+                string path = null;
+                if (sc)   // arquivos do SoundCloud levam [sc-número] no nome
+                    path = await Task.Run(() => Directory.Exists(System.IO.Path.Combine(modeDir, "SoundCloud"))
+                        ? Directory.EnumerateFiles(System.IO.Path.Combine(modeDir, "SoundCloud"), "* [sc-" + r.Id + "].*").FirstOrDefault(IsSupportedMedia)
+                        : null, ct);
+                else
+                {
+                    Dictionary<string, string> byId = await Task.Run(() => IndexYtFiles(modeDir), ct);
+                    byId.TryGetValue(r.Id, out path);
+                }
+                if (path != null)
                 {
                     await AddPathsAsync(new[] { path }, false);
                     SyncYtFolderPlaylist();
@@ -304,7 +406,7 @@ namespace AzulGroove
                 {
                     r.State = "Falhou";
                     r.CanDownload = true;
-                    Toast("Não foi possível baixar este vídeo");
+                    Toast(sc ? "Não foi possível baixar esta faixa" : "Não foi possível baixar este vídeo");
                 }
             }
             catch (OperationCanceledException) { r.State = "Cancelada"; r.CanDownload = true; }
