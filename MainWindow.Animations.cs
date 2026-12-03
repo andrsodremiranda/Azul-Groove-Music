@@ -242,7 +242,11 @@ namespace AzulGroove
             if (b.Tag != null) return; b.Tag = "x";
             int i = animIdx++; if (i >= 14) return;
             Anim(b, OpacityProperty, 0, 1, 340, i * 30);
-            if (b.RenderTransform is TranslateTransform tt) Anim(tt, TranslateTransform.YProperty, 24, 0, 460, i * 30);
+            if (b.RenderTransform is TranslateTransform tt)
+            {
+                if (tt.IsFrozen) { tt = tt.CloneCurrentValue(); b.RenderTransform = tt; }   // transform vindo de template/estilo é congelado e não aceita animação
+                Anim(tt, TranslateTransform.YProperty, 24, 0, 460, i * 30);
+            }
         }
 
         // Medidor de nível da sessão de áudio do app, sem gerar barras quando não há sinal real
@@ -263,16 +267,23 @@ namespace AzulGroove
             if (now - vizLast < (appInactive ? 100 : prefs.LightMode ? 66 : 33)) return;   // limita o visualizador a ~30 quadros/s (15 no modo leve) em vez de todo quadro da tela
             double dt = Math.Min(0.05, (now - vizLast) / 1000.0); vizLast = now;
             bool pl = isPlaying;
-            if (now - tgtAt > 110)
+            if (now - tgtAt > 90)
             {
                 tgtAt = now;
-                double level = pl ? Math.Min(1, Math.Sqrt(ReadAudioPeak(now)) * 1.25) : 0;
-                for (int i = 0; i < NB; i++) tgt[i] = level;
+                double raw = pl ? ReadAudioPeak(now) : 0;
+                // Referência adaptativa: sobe na hora e desce devagar (~4 s). O nível é medido contra ela, então a altura usa a faixa
+                // inteira em vez de ficar sempre no máximo (antes: raiz quadrada com ganho, que deixava todas as barras coladas no topo)
+                vizRef = Math.Max(raw, vizRef * 0.985);
+                double level = pl && vizRef > 0.02 ? Math.Min(1, Math.Pow(raw / Math.Max(vizRef, 0.12), 1.4)) : 0;
+                // Cada leitura real entra no centro e empurra as anteriores para as pontas: as barras mostram o nível dos últimos instantes
+                for (int h = hist.Length - 1; h > 0; h--) hist[h] = hist[h - 1];
+                hist[0] = level;
+                for (int i = 0; i < NB; i++) tgt[i] = hist[Math.Min(hist.Length - 1, (int)Math.Round(Math.Abs(i - (NB - 1) / 2.0)))];
             }
             double k = 1 - Math.Exp(-dt * (pl ? 16 : 7)), sum = 0;
             for (int i = 0; i < NB; i++) { lvl[i] += (tgt[i] - lvl[i]) * k; bars[i].Height = 6 + lvl[i] * 88; sum += lvl[i]; }
             lastAvg = sum / NB;
-            double sc = 1 + lastAvg * 0.14; DiscScale.ScaleX = sc; DiscScale.ScaleY = sc;
+            double sc = 1 + lvl[NB / 2] * 0.07; DiscScale.ScaleX = sc; DiscScale.ScaleY = sc;   // o disco pulsa com o nível de agora, de leve
             if (!pl && lastAvg <= 0.01) UpdateViz();
         }
 

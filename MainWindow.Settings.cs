@@ -27,6 +27,8 @@ namespace AzulGroove
         public bool HomeRecs { get; set; } = true;         // fileira de vídeos recomendados do YouTube no Início (usa a internet; só mostra depois que o YouTube foi preparado)
         public bool YtSearch { get; set; } = false;        // mostrar resultados do YouTube ao buscar (opcional: usa a internet)
         public bool ScSearch { get; set; } = false;        // mostrar resultados do SoundCloud ao buscar (opcional: usa a internet)
+        public bool BcSearch { get; set; } = false;        // mostrar resultados do Bandcamp ao buscar (opcional: usa a internet)
+        public bool McSearch { get; set; } = false;        // mostrar resultados do Mixcloud ao buscar (opcional: usa a internet)
         public bool SmartQueue { get; set; } = true;       // fila inteligente: a cada troca de música a fila se completa sozinha pelo seu gosto
         public int SmartAhead { get; set; } = 2;           // quantas músicas à frente a fila inteligente mantém
         public bool SmartDownload { get; set; } = true;    // a fila inteligente também baixa músicas novas do YouTube pelo seu gosto (usa a internet)
@@ -158,6 +160,8 @@ namespace AzulGroove
             PrefTray.IsChecked = prefs.MinimizeToTray;
             PrefYtSearch.IsChecked = prefs.YtSearch;
             PrefScSearch.IsChecked = prefs.ScSearch;
+            PrefBcSearch.IsChecked = prefs.BcSearch;
+            PrefMcSearch.IsChecked = prefs.McSearch;
             PrefHomeRecs.IsChecked = prefs.HomeRecs;
             PrefYtFolderTxt.Text = T.Get("Downloads do YouTube: {0}", ytFolder);
             PrefStartup.IsChecked = GetAutoStart();
@@ -314,6 +318,22 @@ namespace AzulGroove
             YtSearchSchedule();
         }
 
+        void PrefBcSearch_Click(object s, RoutedEventArgs e)
+        {
+            prefs.BcSearch = ((CheckBox)s).IsChecked == true;
+            prefs.Save();
+            ytSearchLast = null;
+            YtSearchSchedule();
+        }
+
+        void PrefMcSearch_Click(object s, RoutedEventArgs e)
+        {
+            prefs.McSearch = ((CheckBox)s).IsChecked == true;
+            prefs.Save();
+            ytSearchLast = null;
+            YtSearchSchedule();
+        }
+
         void PrefYtFolder_Click(object s, RoutedEventArgs e)
         {
             YtFolder_Click(s, e);
@@ -340,7 +360,7 @@ namespace AzulGroove
 
         void PrefReset_Click(object s, RoutedEventArgs e)
         {
-            prefs.Animations = true; prefs.MinimizeToTray = true; prefs.ResumePlayback = true; prefs.YtSearch = false; prefs.ScSearch = false; prefs.HomeRecs = true; prefs.GlobalMediaKeys = true; prefs.LevelVolume = false; prefs.LightMode = false; prefs.AutoQueueNew = true; prefs.SmartQueue = true; prefs.SmartAhead = 2; prefs.SmartDownload = true; prefs.AutoUpdate = true; prefs.AutoInstall = true; prefs.UpdateSkipped = ""; prefs.FadeMs = 0; prefs.Lyrics = true; prefs.SmartMaxFiles = 60; prefs.SmartBatch = false; prefs.SmartBatchCount = 25; prefs.Accent = 0;
+            prefs.Animations = true; prefs.MinimizeToTray = true; prefs.ResumePlayback = true; prefs.YtSearch = false; prefs.ScSearch = false; prefs.BcSearch = false; prefs.McSearch = false; prefs.HomeRecs = true; prefs.GlobalMediaKeys = true; prefs.LevelVolume = false; prefs.LightMode = false; prefs.AutoQueueNew = true; prefs.SmartQueue = true; prefs.SmartAhead = 2; prefs.SmartDownload = true; prefs.AutoUpdate = true; prefs.AutoInstall = true; prefs.UpdateSkipped = ""; prefs.FadeMs = 0; prefs.Lyrics = true; prefs.SmartMaxFiles = 60; prefs.SmartBatch = false; prefs.SmartBatchCount = 25; prefs.Accent = 0;
             prefs.Save();
             SetAutoStart(false);
             RefreshSettingsView();

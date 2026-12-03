@@ -31,6 +31,20 @@ namespace AzulGroove
         public string Name { get; private set; }
         public string Artist { get; private set; }
         public string Album { get; private set; }
+        string stText, stName, stArtist, stAlbum;
+        // Título, artista e álbum sem acento e em minúsculas, para a busca (refeito só se os dados mudarem)
+        public string SearchText
+        {
+            get
+            {
+                if (stText == null || !ReferenceEquals(stName, Name) || !ReferenceEquals(stArtist, Artist) || !ReferenceEquals(stAlbum, Album))
+                {
+                    stName = Name; stArtist = Artist; stAlbum = Album;
+                    stText = SearchFold.Fold(Name + " " + Artist + " " + Album);
+                }
+                return stText;
+            }
+        }
         public string Reason { get; set; }   // por que a fila inteligente escolheu esta faixa (aparece ao passar o mouse)
         public TimeSpan Duration { get; private set; }
         public DateTime FileDate { get; private set; }
@@ -330,6 +344,8 @@ namespace AzulGroove
         int animIdx, fillGen, playSeq, refreshGeneration; readonly object playLock = new object();
         DispatcherTimer searchTimer; bool warming, vizHooked, isPlaying; long vizLast, tgtAt, lastVpMove;
         readonly double[] tgt = new double[NB];
+        readonly double[] hist = new double[NB / 2 + 1];   // histórico do nível do áudio (0 = agora), espelhado a partir do centro
+        double vizRef;                                       // referência de volume que se adapta à música
         // Tempo/duração vêm dos eventos do VLC (nada de consultar o player pela thread da tela)
         long curTime, curLen;
         string lastSettingsKey; long lastSavedPos = -1;
@@ -421,7 +437,7 @@ namespace AzulGroove
                 bars[i] = new Rectangle { Width = 9, Height = 6, RadiusX = 4.5, RadiusY = 4.5, Margin = new Thickness(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Bottom }; bars[i].SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "GradV");
                 Bars.Children.Add(bars[i]);
             }
-            radios = new[] { NavHome, NavMusic, NavVideo, NavQueue, NavNow, NavPlaylists, NavYouTube, NavArtists, NavAlbums, NavSettings, NavAbout, NavRecs };
+            radios = new[] { NavHome, NavMusic, NavVideo, NavQueue, NavNow, NavPlaylists, NavYouTube, NavArtists, NavAlbums, NavSettings, NavAbout, NavRecs, NavHistory };
             timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             timer.Tick += Tick; // só liga enquanto toca (SyncTimer)
             Cards.ItemsSource = cardRows;
@@ -437,6 +453,10 @@ namespace AzulGroove
             InitYtSearch();
             InitHomeRecs();
             InitTrending();
+            InitLikes();
+            InitHistory();
+            RemoveOldAccountFiles();
+            InitSuggest();
             LoadTitleIcon();
             Navigate(0);
             _ = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(WarmPopups));
@@ -449,7 +469,7 @@ namespace AzulGroove
             LoadPlaylists();
             LoadRoots();
             SyncYtFolderPlaylist();
-            LoadPlays(); LoadFavs(); ApplyPlayCounts(); RefreshSmartPlaylists(); UpdateSmartButton();
+            LoadPlays(); LoadFavs(); LoadOnlineLikes(); LoadHistory(); ApplyPlayCounts(); RefreshSmartPlaylists(); UpdateSmartButton();
             RefreshPlaylistTracks();
 
             // 2) Motor de mídia (VLC): já estava carregando em segundo plano

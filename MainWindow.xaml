@@ -90,6 +90,7 @@
                             </Grid>
                           </Button>
                           <Button Style="{StaticResource PillBtn}" Width="30" Height="30" Padding="0" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="6" ToolTip="Baixar áudio (MP3)" IsEnabled="{Binding CanDownload}" Click="YtResultAudio_Click" Content="&#xE896;" FontFamily="Segoe MDL2 Assets" FontSize="13"/>
+                          <Button Style="{StaticResource PillBtn}" Width="30" Height="30" Padding="0" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6" ToolTip="Curtir: o app passa a recomendar e tocar mais coisas assim" Content="{Binding LikeGlyph}" Click="YtResultLike_Click" FontFamily="Segoe UI Symbol" FontSize="15"/>
                           <Border HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="6" Padding="6,2" CornerRadius="4" Background="{DynamicResource PanelCC}" IsHitTestVisible="False">
                             <Border.Style><Style TargetType="Border"><Style.Triggers><DataTrigger Binding="{Binding State}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Border.Style>
                             <TextBlock Text="{Binding State}" FontSize="11" Foreground="{DynamicResource Cyan}"/>
@@ -145,11 +146,50 @@
         <Border x:Name="Side" Grid.Column="0" Background="{DynamicResource Side99}" BorderBrush="#1A78AAFF" BorderThickness="0,0,1,0">
           <Grid>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <Border Margin="16,10,16,14" CornerRadius="12" Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" Height="40">
+            <Border x:Name="SearchBox" Margin="16,10,16,14" CornerRadius="12" Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1" Height="40">
               <Grid>
                 <TextBlock x:Name="Ph" Text="Pesquisar" Foreground="{StaticResource Mute}" VerticalAlignment="Center" Margin="14,0" IsHitTestVisible="False"/>
-                <TextBox x:Name="Search" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Foam}" CaretBrush="{DynamicResource Cyan}" FocusVisualStyle="{StaticResource FocusRing}" VerticalContentAlignment="Center" Margin="10,0,36,0" TextChanged="Search_Changed"/>
+                <TextBox x:Name="Search" Background="Transparent" BorderThickness="0" Foreground="{StaticResource Foam}" CaretBrush="{DynamicResource Cyan}" FocusVisualStyle="{StaticResource FocusRing}" VerticalContentAlignment="Center" Margin="10,0,36,0" TextChanged="Search_Changed" PreviewKeyDown="Search_PreviewKeyDown" GotKeyboardFocus="Search_GotFocus" LostKeyboardFocus="Search_LostFocus"/>
                 <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" Foreground="{StaticResource Mute}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                <Popup x:Name="SugPopup" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" VerticalOffset="6" StaysOpen="True" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
+                  <Border Width="{Binding ActualWidth, ElementName=SearchBox}" Background="{StaticResource Abyss}" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="12" MaxHeight="440">
+                    <Border Background="{DynamicResource PanelF2}" CornerRadius="11" Padding="4">
+                    <ListBox x:Name="SugList" Background="Transparent" BorderThickness="0" Focusable="False" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseLeftButtonDown="SugList_PreviewMouseDown">
+                      <ListBox.ItemContainerStyle>
+                        <Style TargetType="ListBoxItem">
+                          <Setter Property="Focusable" Value="False"/>
+                          <Setter Property="Template">
+                            <Setter.Value>
+                              <ControlTemplate TargetType="ListBoxItem">
+                                <Border x:Name="Bd" Background="Transparent" CornerRadius="8" Padding="8,6" Margin="1">
+                                  <ContentPresenter/>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#22789AFF"/></Trigger>
+                                  <Trigger Property="IsSelected" Value="True"><Setter TargetName="Bd" Property="Background" Value="#40789AFF"/></Trigger>
+                                </ControlTemplate.Triggers>
+                              </ControlTemplate>
+                            </Setter.Value>
+                          </Setter>
+                        </Style>
+                      </ListBox.ItemContainerStyle>
+                      <ListBox.ItemTemplate>
+                        <DataTemplate>
+                          <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="13" Foreground="{StaticResource Mute}" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                              <TextBlock Text="{Binding Text}" FontSize="13" Foreground="{StaticResource Foam}" TextTrimming="CharacterEllipsis"/>
+                              <TextBlock Text="{Binding Sub}" Visibility="{Binding SubVisibility}" FontSize="11" Foreground="{StaticResource Mute}" TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                            <Button Grid.Column="2" Style="{StaticResource PillBtn}" Padding="0" Width="26" Height="24" FontFamily="Segoe MDL2 Assets" FontSize="10" Content="&#xE711;" ToolTip="Remover do histórico" Visibility="{Binding DeleteVisibility}" Focusable="False" Click="SugDelete_Click"/>
+                          </Grid>
+                        </DataTemplate>
+                      </ListBox.ItemTemplate>
+                    </ListBox>
+                    </Border>
+                  </Border>
+                </Popup>
               </Grid>
             </Border>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,0,6">
@@ -164,6 +204,7 @@
               <RadioButton x:Name="NavQueue" Style="{StaticResource Nav}" GroupName="nav" Uid="3" Tag="&#xE8FD;" Content="Fila de reprodução" Checked="Nav_Checked"/>
               <RadioButton x:Name="NavNow" Style="{StaticResource Nav}" GroupName="nav" Uid="4" Tag="&#xE768;" Content="Tocando agora" Checked="Nav_Checked"/>
               <RadioButton x:Name="NavPlaylists" Style="{StaticResource Nav}" GroupName="nav" Uid="5" Tag="&#xE8A5;" Content="Playlists" Checked="Nav_Checked"/>
+              <RadioButton x:Name="NavHistory" Style="{StaticResource Nav}" GroupName="nav" Uid="12" Tag="&#xE81C;" Content="Histórico" Checked="Nav_Checked"/>
               <RadioButton x:Name="NavYouTube" Style="{StaticResource Nav}" GroupName="nav" Uid="6" Tag="&#xE896;" Content="YouTube" Checked="Nav_Checked"/>
             </StackPanel>
             </ScrollViewer>
@@ -227,8 +268,10 @@
             <Border x:Name="YtSearchPanel" Visibility="Collapsed" Margin="2,0,16,14" Padding="14,10" CornerRadius="12" Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1">
               <StackPanel>
                 <Grid>
-                  <TextBlock x:Name="YtSearchTitle" Text="No YouTube" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}"/>
-                  <TextBlock x:Name="YtSearchStatus" HorizontalAlignment="Right" FontSize="12" Foreground="{StaticResource Mute}"/>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <TextBlock x:Name="YtSearchTitle" Text="No YouTube" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" VerticalAlignment="Center"/>
+                  <Button x:Name="YtDownloadAllBtn" Grid.Column="1" Style="{StaticResource PillBtn}" Padding="12,4" FontSize="12" Content="Baixar todas (MP3)" ToolTip="Baixa todas as faixas da lista como MP3, uma de cada vez" Visibility="Collapsed" Margin="0,0,12,0" Click="YtDownloadAll_Click"/>
+                  <TextBlock x:Name="YtSearchStatus" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Mute}"/>
                 </Grid>
                 <ScrollViewer MaxHeight="312" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,8,0,0">
                   <ItemsControl x:Name="YtResults" Focusable="False">
@@ -248,6 +291,7 @@
                           </StackPanel>
                           <TextBlock Grid.Column="2" Text="{Binding State}" FontSize="12" Foreground="{DynamicResource Cyan}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                           <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource PillBtn}" Padding="10,6" FontSize="15" FontFamily="Segoe UI Symbol" Content="{Binding LikeGlyph}" ToolTip="Curtir: o app passa a recomendar e tocar mais coisas assim" Click="YtResultLike_Click" Margin="0,0,8,0"/>
                             <Button Style="{StaticResource PillBtn}" Padding="12,6" FontSize="12" Content="Ouvir" ToolTip="Toca agora, sem baixar" IsEnabled="{Binding CanListen}" Click="YtResultListen_Click" Margin="0,0,8,0"/>
                             <Button Style="{StaticResource PillBtn}" Padding="12,6" FontSize="12" Content="Baixar áudio" ToolTip="Baixa como MP3 para o aparelho" IsEnabled="{Binding CanDownload}" Click="YtResultAudio_Click" Margin="0,0,8,0"/>
                             <Button Style="{StaticResource PillBtn}" Padding="12,6" FontSize="12" Content="Vídeo" ToolTip="Baixa o vídeo em MP4 para o aparelho" Visibility="{Binding VideoVisibility}" IsEnabled="{Binding CanDownload}" Click="YtResultVideo_Click"/>
@@ -673,7 +717,7 @@
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Buscar também no YouTube" FontSize="14" FontWeight="SemiBold"/>
-                            <TextBlock Text="Ao pesquisar, mostra resultados do YouTube e deixa baixar a música (MP3) ou o vídeo para o aparelho. Usa a internet e envia o texto da busca ao YouTube." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            <TextBlock Text="Ao pesquisar, mostra resultados do YouTube e deixa baixar a música (MP3) ou o vídeo para o aparelho. Também mostra sugestões do YouTube enquanto você digita. Usa a internet e envia o texto digitado ao YouTube." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                           </StackPanel>
                           <CheckBox x:Name="PrefYtSearch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefYtSearch_Click"/>
                         </Grid>
@@ -693,7 +737,7 @@
                   <TextBlock Text="Outros serviços de música" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,8"/>
                   <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
                     <StackPanel>
-                      <Border Padding="18,14" BorderThickness="0">
+                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                         <Grid>
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
@@ -702,6 +746,32 @@
                           </StackPanel>
                           <CheckBox x:Name="PrefScSearch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefScSearch_Click"/>
                         </Grid>
+                      </Border>
+                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Buscar também no Bandcamp" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Ao pesquisar, tenta mostrar também faixas do Bandcamp (música independente): dá para ouvir na hora ou baixar o áudio (MP3). Funciona sem conta. Usa a internet e envia o texto da busca ao Bandcamp. Se nada aparecer, cole o link da faixa ou do álbum direto na busca." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefBcSearch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefBcSearch_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Buscar também no Mixcloud" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Ao pesquisar, mostra também sets de DJ, mixes e programas de rádio do Mixcloud: dá para ouvir na hora ou baixar o áudio (MP3). Funciona sem conta. Usa a internet e envia o texto da busca ao Mixcloud." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefMcSearch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefMcSearch_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="18,14" BorderThickness="0">
+                        <StackPanel>
+                          <TextBlock Text="Colar um link na busca" FontSize="14" FontWeight="SemiBold"/>
+                          <TextBlock Text="Cole na busca o link de uma playlist, álbum ou faixa do Spotify, ou de qualquer site que o yt-dlp entenda (Bandcamp, Mixcloud, Vimeo, Audiomack...). As faixas aparecem na lista; use Baixar todas para trazer a lista inteira em MP3. As faixas do Spotify tocam e baixam pelo YouTube (o Spotify não permite baixar direto). Não precisa ligar nenhuma opção acima." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
                       </Border>
                     </StackPanel>
                   </Border>
@@ -1018,6 +1088,48 @@
           </Grid>
 
           <!-- Recomendados -->
+          <Grid x:Name="HistoryView" Visibility="Collapsed" Margin="40,18,24,0">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Grid Margin="0,0,16,18">
+              <StackPanel>
+                <TextBlock Text="Histórico" FontSize="40" FontWeight="SemiBold"/>
+                <TextBlock x:Name="HistSub" Text="O que você ouviu, da mais recente para a mais antiga" FontSize="17" FontWeight="SemiBold" Margin="2,26,0,0"/>
+              </StackPanel>
+              <Button Style="{StaticResource PillBtn}" Padding="14,6" FontSize="12" Content="Limpar histórico" HorizontalAlignment="Right" VerticalAlignment="Bottom" Click="HistClear_Click"/>
+            </Grid>
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+              <StackPanel Margin="0,0,16,24">
+                <TextBlock x:Name="HistEmpty" Text="Nada por aqui ainda. As músicas entram no histórico depois de tocar por uns 30 segundos." FontSize="13" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="2,4,0,0"/>
+                <ItemsControl x:Name="HistList" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                      <StackPanel>
+                        <TextBlock Text="{Binding DayHeader}" Visibility="{Binding HeaderVisibility}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,14,0,8"/>
+                        <Grid Margin="0,3,10,3">
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <Border Width="96" Height="54" CornerRadius="8" Background="#14325F" Margin="0,0,12,0" VerticalAlignment="Center">
+                            <Grid>
+                              <Border CornerRadius="8"><Border.Background><ImageBrush ImageSource="{Binding Thumb}" Stretch="UniformToFill"/></Border.Background></Border>
+                              <TextBlock Text="{Binding ThumbGlyph}" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource Cyan}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                          </Border>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
+                            <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" Foreground="{StaticResource Foam}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Subtitle}" FontSize="12" Foreground="{StaticResource Mute}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Text="{Binding TimeText}" FontSize="12" Foreground="{StaticResource Mute}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                          <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource PillBtn}" Padding="10,6" FontSize="15" FontFamily="Segoe UI Symbol" Content="{Binding LikeGlyph}" ToolTip="Curtir: o app passa a recomendar e tocar mais coisas assim" Click="HistLike_Click" Margin="0,0,8,0"/>
+                            <Button Style="{StaticResource PillBtn}" Padding="12,6" FontSize="12" Content="Ouvir" ToolTip="Toca de novo" Click="HistPlay_Click"/>
+                          </StackPanel>
+                        </Grid>
+                      </StackPanel>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
           <Grid x:Name="RecsView" Visibility="Collapsed" Margin="40,18,24,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <StackPanel Margin="0,0,16,22">
@@ -1026,6 +1138,12 @@
             </StackPanel>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
               <StackPanel Margin="0,0,16,24">
+                <StackPanel x:Name="LikedPanel" Visibility="Collapsed">
+                  <TextBlock Text="♥ Suas curtidas" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,12"/>
+                  <ItemsControl x:Name="LikedYtList" Focusable="False" ItemTemplate="{StaticResource RecCardT}" Margin="0,0,0,18">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  </ItemsControl>
+                </StackPanel>
                 <Grid Margin="2,0,0,12">
                   <StackPanel Orientation="Horizontal">
                     <TextBlock Text="Em alta agora" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}"/>
@@ -1111,7 +1229,7 @@
             <StackPanel x:Name="AudioPanel" VerticalAlignment="Center" HorizontalAlignment="Center">
               <Grid Width="300" Height="300" RenderTransformOrigin="0.5,0.5">
                 <Grid.RenderTransform><TransformGroup><ScaleTransform x:Name="DiscScale"/><RotateTransform x:Name="DiscRot"/></TransformGroup></Grid.RenderTransform>
-                <Grid.CacheMode><BitmapCache/></Grid.CacheMode>
+                <Grid.CacheMode><BitmapCache RenderAtScale="1.2"/></Grid.CacheMode>
                 <Ellipse Fill="#0A1F4D" Stroke="{DynamicResource Az55}" StrokeThickness="3"/>
                 <Ellipse Width="280" Height="280" Stroke="{DynamicResource Az22}" StrokeThickness="1.5"/>
                 <Ellipse Width="250" Height="250" Stroke="{DynamicResource Cy1E}" StrokeThickness="1.5"/>

@@ -61,6 +61,7 @@ namespace AzulGroove
         {
             if (it == null || it.IsStream) return;
             if (!plays.TryGetValue(it.FilePath, out PlayStat st)) plays[it.FilePath] = st = new PlayStat();
+            RecordLocalHistory(it);
             st.Count++; st.LastTicks = DateTime.UtcNow.Ticks;
             if (st.Hours == null || st.Hours.Length != 24) st.Hours = new int[24];
             st.Hours[DateTime.Now.Hour]++;
@@ -82,6 +83,7 @@ namespace AzulGroove
         // Chamado pelo evento de tempo do VLC (fora da thread da tela)
         void OnPlayTime(long timeMs)
         {
+            OnHistoryTime(timeMs);
             Item ci = countItem;
             if (ci == null || timeMs < PlayCountAfterMs(ci)) return;
             if (Interlocked.CompareExchange(ref countItem, null, ci) == ci) UI(() => CountPlay(ci));
@@ -327,7 +329,7 @@ namespace AzulGroove
                 if (!File.Exists(System.IO.Path.Combine(ToolsDir, "yt-dlp.exe"))) return;
                 CancellationToken ct = ytDlCts.Token;
                 var all = results.ToList();
-                foreach (YtResult pr in all.Where(x => !x.IsSoundCloud).Take(2).Concat(all.Where(x => x.IsSoundCloud).Take(1)).ToList())   // 2 do YouTube + 1 do SoundCloud
+                foreach (YtResult pr in all.Where(x => x.IsYouTube).Take(2).Concat(all.Where(x => !x.IsYouTube).Take(1)).ToList())   // 2 do YouTube + 1 de outra fonte
                 {
                     string id = pr.Key;
                     if (gen != ytPrefetchGen || ytBusy || ct.IsCancellationRequested) return;   // nova busca, sincronização ou app fechando
@@ -374,7 +376,7 @@ namespace AzulGroove
                 if (!File.Exists(System.IO.Path.Combine(ToolsDir, "yt-dlp.exe"))) await EnsureYtToolsAsync(ct, false);
 
                 string direct = null;
-                string watch = r.Url;   // YouTube: página do vídeo; SoundCloud: página da faixa
+                string watch = r.Url;   // YouTube: página do vídeo; outras fontes: página da faixa (Spotify: busca "ytsearch1:" no YouTube)
                 // O endereço do áudio vale por horas: ouvir de novo a mesma faixa toca na hora, sem rodar o yt-dlp (que leva vários segundos)
                 lock (ytStreamCache)
                     if (ytStreamCache.TryGetValue(r.Key, out YtStreamHit hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(90)) direct = hit.Url;
@@ -392,7 +394,7 @@ namespace AzulGroove
                 if (string.IsNullOrEmpty(direct))
                 {
                     r.State = "Não foi possível tocar";
-                    Toast(r.IsSoundCloud ? "Não foi possível tocar esta faixa do SoundCloud (ela pode ser restrita ou o yt-dlp precisa de atualização)" : "Não foi possível tocar este vídeo (o yt-dlp pode precisar de atualização)");
+                    Toast(r.IsYouTube ? "Não foi possível tocar este vídeo (o yt-dlp pode precisar de atualização)" : T.Get("Não foi possível tocar esta faixa de {0} (ela pode ser restrita ou o yt-dlp precisa de atualização)", r.SourceLabel));
                     return;
                 }
                 if (gen != ytListenGen) { r.State = string.Empty; return; }
@@ -417,6 +419,7 @@ namespace AzulGroove
             if (cur != null) cur.IsPlaying = false;
             cur = it; it.IsPlaying = true;
             countItem = null;
+            histArmed = IsOnlineItem(it) ? it : null;   // entra no histórico depois de 30 s
             pendingSeek = -1;
             ChipRes.Visibility = Visibility.Collapsed;
             UpdateNow();

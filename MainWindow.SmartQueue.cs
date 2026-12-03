@@ -113,6 +113,7 @@ namespace AzulGroove
             public readonly Dictionary<string, double> Artist = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
             public readonly Dictionary<string, int> ArtistSkips = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             public double MaxArtist = 1;
+            public readonly HashSet<string> LibArtists = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             public int Hour;
         }
 
@@ -140,6 +141,7 @@ namespace AzulGroove
             foreach (Item it in lib)
             {
                 if (string.IsNullOrWhiteSpace(it.Artist)) continue;
+                ctx.LibArtists.Add(it.Artist);
                 if (plays.TryGetValue(it.FilePath, out PlayStat st) && st.Count > 0)
                 {
                     ctx.Artist.TryGetValue(it.Artist, out double a);
@@ -151,6 +153,7 @@ namespace AzulGroove
                     ctx.ArtistSkips[it.Artist] = b + sk;
                 }
             }
+            ApplyLikeAffinity(ctx);   // artistas das músicas que você curtiu (♥) ganham peso, mesmo as da internet
             ctx.MaxArtist = ctx.Artist.Count > 0 ? ctx.Artist.Values.Max() : 1;
             if (ctx.MaxArtist <= 0) ctx.MaxArtist = 1;
             return ctx;
@@ -184,7 +187,7 @@ namespace AzulGroove
             }
             if (cur != null && !string.IsNullOrWhiteSpace(it.Album) && string.Equals(it.Album, cur.Album, StringComparison.OrdinalIgnoreCase)) Add(6, 0.8);
             if (smart.Skips.TryGetValue(it.FilePath, out int skips)) s -= 1.5 * skips;   // você pulou: some por um tempo
-            if (favs.Contains(it.FilePath)) Add(7, 0.8);                                  // favoritas (♥) têm preferência
+            if (favs.Contains(it.FilePath)) Add(7, 1.2);                                  // favoritas (♥) têm preferência
             double taste = TasteBonus(it, ctx.Artist.Count >= 5);                        // o que a pessoa marcou no assistente de gostos
             if (taste > 0) Add(8, taste);
             return s;
@@ -248,6 +251,7 @@ namespace AzulGroove
         // Faixa "semente" para pedir recomendações: metade das vezes a que está tocando, senão uma das que você mais ouve
         Item SmartPickSeed()
         {
+            if (smartRnd.NextDouble() < 0.4) { Item likedSeed = PickLikedSeed(); if (likedSeed != null) return likedSeed; }   // as curtidas (♥) puxam o download automático
             var liked = new List<KeyValuePair<Item, double>>();
             foreach (Item it in lib)
             {

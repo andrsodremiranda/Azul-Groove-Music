@@ -109,6 +109,7 @@ namespace AzulGroove
         {
             if (ytBusy) return;
             var links = ReadYtLinks();
+            if (RedirectSpotifyLinks(links)) return;
             if (links.Count == 0) { Toast("Cole ao menos um link de playlist (um por linha)"); return; }
             SaveYtSettings();
             int mode = Math.Max(0, YtMode.SelectedIndex);
@@ -131,6 +132,24 @@ namespace AzulGroove
             }
         }
 
+        // Links do Spotify não passam pelo yt-dlp (o Spotify usa DRM): vão para a busca, que lê a lista pública e baixa cada faixa pelo YouTube
+        // Devolve true quando só havia links do Spotify (e a tela foi para a busca); se houver links de outros sites, só tira os do Spotify da lista
+        bool RedirectSpotifyLinks(List<string> links)
+        {
+            var sp = links.Where(l => SpotifyLinkRx.IsMatch(l)).ToList();
+            if (sp.Count == 0) return false;
+            links.RemoveAll(l => SpotifyLinkRx.IsMatch(l));
+            if (links.Count > 0)
+            {
+                YtLogLine("ℹ Link do Spotify ignorado aqui (use a barra de busca): " + sp[0]);
+                return false;
+            }
+            Navigate(0);
+            Search.Text = sp[0];
+            Toast("Link do Spotify aberto na busca: use “Baixar todas (MP3)”");
+            return true;
+        }
+
         List<string> ReadYtLinks()
         {
             return YtLinks.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
@@ -145,6 +164,7 @@ namespace AzulGroove
         {
             if (ytBusy) return;
             var links = ReadYtLinks();
+            if (RedirectSpotifyLinks(links)) return;
             if (links.Count == 0) { Toast("Cole ao menos um link para testar"); return; }
             SaveYtSettings();
             SetYtBusy(true);

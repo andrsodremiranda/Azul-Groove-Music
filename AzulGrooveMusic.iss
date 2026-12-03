@@ -1,6 +1,6 @@
 ; Instalador do Azul Groove Music  -  compile com o Inno Setup 6 (ou rode o build.bat, que faz tudo)
 #define MyAppName "Azul Groove Music"
-#define MyAppVersion "1.0.7"
+#define MyAppVersion "1.0.8"
 #define MyAppPublisher "ASTM Software"
 #define MyAppExeName "AzulGrooveMusic.exe"
 

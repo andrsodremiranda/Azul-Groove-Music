@@ -19,7 +19,7 @@
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <DebugType>none</DebugType>
     <ApplicationIcon>icon.ico</ApplicationIcon>
-    <Version>1.0.7</Version>
+    <Version>1.0.8</Version>
     <Product>Azul Groove Music</Product>
     <Company>ASTM Software</Company>
     <ServerGarbageCollector>false</ServerGarbageCollector>

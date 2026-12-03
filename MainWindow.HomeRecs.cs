@@ -144,7 +144,10 @@ namespace AzulGroove
             IEnumerable<string> Pick(IEnumerable<string> src, int n) =>
                 src.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(_ => rnd.Next()).Take(n);
             var qs = new List<string>();
-            foreach (string a in Pick(prefs.TasteArtists.Concat(top), 3)) qs.Add(a + " músicas");
+            var likedNames = LikedArtistCounts().OrderByDescending(kv => kv.Value).Take(8).Select(kv => kv.Key).ToList();
+            var usedArtists = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string a in Pick(likedNames, 2)) { qs.Add(a + " músicas"); usedArtists.Add(a); }   // artistas das músicas curtidas (♥) vêm primeiro
+            foreach (string a in Pick(prefs.TasteArtists.Concat(top).Where(x => !usedArtists.Contains((x ?? string.Empty).Trim())), 3 - qs.Count)) qs.Add(a + " músicas");
             foreach (string g in Pick(prefs.TasteGenres, 2)) qs.Add(g + " melhores músicas");
             if (qs.Count == 0) { qs.Add("músicas mais tocadas"); qs.Add("novos lançamentos músicas"); }
             return qs.Take(4).ToList();
@@ -194,6 +197,7 @@ namespace AzulGroove
             if (RecsView == null) return;
             try
             {
+                RefreshLikedCards();
                 EnsureTrendLoaded();
                 EnsureRecsLoaded();
                 var rnd = new Random();

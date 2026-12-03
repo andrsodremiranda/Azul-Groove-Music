@@ -249,6 +249,7 @@ namespace AzulGroove
             int generation = Interlocked.Increment(ref refreshGeneration);
             int currentPage = page;
             string query = Search.Text.Trim();
+            string[] terms = SearchFold.Terms(query);
             int currentSort = sortMode;
             int gKind = groupKind; string gName = groupName;
             Item[] source;
@@ -279,14 +280,14 @@ namespace AzulGroove
                 {
                     IEnumerable<Item> items = source;
                     if (query.Length > 0)
-                        items = items.Where(item => item.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            item.Artist.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0 ||
-                            item.Album.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
+                        items = items.Where(item => SearchFold.Matches(item.SearchText, terms));   // sem acento, todas as palavras em qualquer ordem
                     else if (gName != null) items = items.Where(item => !item.IsVideo && InGroup(item, gKind, gName));
                     else if (currentPage == 1) items = items.Where(item => !item.IsVideo);
                     else if (currentPage == 2) items = items.Where(item => item.IsVideo);
 
-                    if (currentPage != 0)
+                    if (query.Length > 0 && currentSort == 0)
+                        items = items.OrderBy(item => SearchFold.Score(item, terms)).ThenBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase);   // o que começa pelo que você digitou vem primeiro
+                    else if (currentPage != 0)
                     {
                         if (currentSort == 1) items = items.OrderByDescending(item => item.FileDate);
                         else if (currentSort == 2) items = items.OrderBy(item => item.Duration);
@@ -327,8 +328,9 @@ namespace AzulGroove
             SettingsView.Visibility = p == 9 && !pv ? Visibility.Visible : Visibility.Collapsed;
             AboutView.Visibility = p == 10 && !pv ? Visibility.Visible : Visibility.Collapsed;
             RecsView.Visibility = p == 11 && !pv ? Visibility.Visible : Visibility.Collapsed;
+            HistoryView.Visibility = p == 12 && !pv ? Visibility.Visible : Visibility.Collapsed;
             GroupView.Visibility = groups && !pv ? Visibility.Visible : Visibility.Collapsed;
-            LibView.Visibility = pv || p == 3 || p == 5 || p == 6 || p == 9 || p == 10 || p == 11 || groups ? Visibility.Collapsed : Visibility.Visible;
+            LibView.Visibility = pv || p == 3 || p == 5 || p == 6 || p == 9 || p == 10 || p == 11 || p == 12 || groups ? Visibility.Collapsed : Visibility.Visible;
             int navIndex = keepGroup && groupName != null ? (groupKind == 1 ? 7 : 8) : p;   // dentro de um artista/álbum, o menu continua nele
             navSet = true; radios[navIndex].IsChecked = true; navSet = false;
             if (p == 3) RefreshQueue();
@@ -343,6 +345,7 @@ namespace AzulGroove
             else if (p == 9) RefreshSettingsView();
             else if (p == 10) RefreshAboutView();
             else if (p == 11) RefreshRecsView();
+            else if (p == 12) RefreshHistoryView();
             else if (groups) RefreshGroups();
             else if (!pv) Refresh();
             HomeRecsUpdate();
@@ -351,6 +354,7 @@ namespace AzulGroove
             if (p == 9) Anim(SettingsView, OpacityProperty, 0, 1, 260);
             if (p == 10) Anim(AboutView, OpacityProperty, 0, 1, 260);
             if (p == 11) Anim(RecsView, OpacityProperty, 0, 1, 260);
+            if (p == 12) Anim(HistoryView, OpacityProperty, 0, 1, 260);
             Anim(Head, OpacityProperty, 0, 1, 260);
             Anim(LibShift, TranslateTransform.YProperty, 18, 0, 320);
         }
@@ -364,6 +368,7 @@ namespace AzulGroove
             if (page >= 3 && page <= 10) { if (Search.Text.Trim().Length > 0) Navigate(1); }
             else { searchTimer.Stop(); searchTimer.Start(); }
             YtSearchSchedule();
+            SuggestSchedule();
             HomeRecsUpdate();
         }
 

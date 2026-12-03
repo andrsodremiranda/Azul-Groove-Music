@@ -48,6 +48,7 @@ namespace AzulGroove
                 if (vpanel.IsHandleCreated) _mp.Hwnd = vpanel.Handle;
             }
             countItem = it.IsVideo ? null : it;   // conta como reprodução quando passar de 30 s
+            histArmed = null;
             StartMedia(it.FilePath);
             if (!it.IsVideo) PromoteRecent(it);
             UI(SmartQueueFill);   // completa a fila pelo seu gosto a cada troca de música

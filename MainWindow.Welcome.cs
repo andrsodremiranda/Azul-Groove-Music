@@ -23,6 +23,30 @@ namespace AzulGroove
         {
             new ChangeEntry
             {
+                Version = "1.0.8",
+                Title = "Mais fontes, curtidas e histórico",
+                Items = new[]
+                {
+                    "Melhoria: o visualizador do Tocando agora mostra o nível real do áudio dos últimos instantes saindo do centro e se ajusta ao volume da música, em vez de todas as barras iguais coladas no topo; o disco pulsa de leve e sem borrar",
+                    "Novo: sugestões enquanto você digita na busca, como no YouTube: buscas recentes (com ✕ para remover), artistas e músicas da sua biblioteca e, com a busca no YouTube ligada, sugestões do YouTube; use as setas, Enter e Esc",
+                    "Melhoria: a busca da biblioteca ignora acentos, aceita várias palavras em qualquer ordem e mostra primeiro o que começa pelo que você digitou",
+                    "Correção: colar um link do Spotify na página do YouTube dava erro de DRM; agora o app abre o link na busca, onde a playlist é lida e cada faixa baixa pelo YouTube",
+                    "Correção: removido um erro de animação nos cartões de recomendados (O objeto TranslateTransform está em estado somente leitura) que aparecia no registro",
+                    "Novo: a busca agora também pode mostrar músicas do Bandcamp e sets e mixes do Mixcloud, além do YouTube e do SoundCloud: ligue em Configurações → Outros serviços de música",
+                    "Novo: cole na busca o link de uma playlist, álbum ou faixa do Spotify, do Bandcamp, do Mixcloud ou de qualquer site que o yt-dlp entenda e as faixas aparecem na lista, prontas para Ouvir ou Baixar áudio",
+                    "Novo: botão Baixar todas (MP3) quando a busca é um link com várias faixas: baixa a lista inteira, uma de cada vez",
+                    "As faixas do Spotify tocam e baixam pelo YouTube (o Spotify não deixa baixar direto), então o nome do arquivo segue o título do vídeo encontrado",
+                    "Os resultados de cada serviço mostram a capa quando o serviço entrega, e os downloads ficam em pastas separadas (SoundCloud, Bandcamp, Mixcloud, Spotify, Outros)",
+                    "Novo: botão ♥ (curtir) em cada resultado da busca, nos cartões de Recomendados e Em alta, e na barra do player (tecla H) também para músicas da internet que você só ouve, sem baixar",
+                    "Novo: a fila inteligente dá mais nota às músicas e aos artistas que você curtiu, e o download automático parte das suas favoritas",
+                    "Novo: as recomendações do YouTube passam a buscar primeiro os artistas das músicas curtidas",
+                    "Novo: fileira ♥ Suas curtidas na aba Recomendados, com as músicas da internet que você curtiu, prontas para Ouvir ou Baixar",
+                    "Ao baixar uma música curtida, ela entra sozinha nas ♥ Favoritas do computador",
+                    "Novo: aba Histórico no menu lateral, com tudo o que você ouviu e a hora, agrupado por dia (Hoje, Ontem...), inclusive as músicas da internet que você só ouve sem baixar; dá para curtir e tocar de novo pela lista e limpar quando quiser"
+                }
+            },
+            new ChangeEntry
+            {
                 Version = "1.0.7",
                 Title = "Capas do YouTube na busca e no player",
                 Items = new[]
@@ -33,6 +57,7 @@ namespace AzulGroove
                     "Novo: as janelas do app ganharam um visual novo: fundo em degradê com brilho, contorno de vidro, cantos arredondados no Windows 11, animação ao abrir e botões com brilho",
                     "Novo: em Sobre, Atualizações, Novidades (com todo o histórico) e Créditos agora são guias; a janela de novidades mostra cada versão em um cartão",
                     "Novo: aba Recomendados no menu lateral, com vídeos do YouTube pelo seu gosto e, da sua biblioteca, as mais ouvidas, as que você não ouve faz tempo e as que ainda não ouviu",
+                    "Novo: a aba Recomendados ganhou “Em alta agora”, com os vídeos de música que estão bombando no YouTube neste momento",
                     "Correção: ao trocar a cor de destaque, o fundo do app (degradê, luzes, menu lateral, barra do player, menus e janelas) agora muda junto com ela",
                     "Correção: o app podia travar ao fechar enquanto uma música do YouTube ainda estava abrindo; agora o player é encerrado em segundo plano",
                     "Correção: as recomendações não ficam mais tentando de novo toda hora quando a internet falha (esperam 10 minutos) e não baixam as miniaturas de novo a cada atualização",

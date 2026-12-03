@@ -66,7 +66,8 @@ namespace AzulGroove
         void ToggleFav(Item it)
         {
             if (it == null) return;
-            if (it.IsStream || it.IsVideo) { Toast("Só dá para favoritar músicas do computador"); return; }
+            if (IsOnlineItem(it)) { ToggleStreamLike(it); return; }
+            if (it.IsVideo) { Toast("Só dá para favoritar músicas e não vídeos"); return; }
             bool on = favs.Add(it.FilePath);
             if (!on) favs.Remove(it.FilePath);
             SaveFavs(); UpdateFavBtn(); RefreshSmartPlaylists();
@@ -76,7 +77,7 @@ namespace AzulGroove
         void UpdateFavBtn()
         {
             if (FavBtn == null) return;
-            bool on = cur != null && !cur.IsStream && favs.Contains(cur.FilePath);
+            bool on = IsLikedItem(cur);
             FavBtn.Content = on ? "♥" : "♡";
             SetAccentOn(FavBtn, on);
         }
