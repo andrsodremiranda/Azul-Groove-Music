@@ -350,11 +350,11 @@ namespace AzulGroove
 
         // Atualização totalmente automática: baixa, instala em modo silencioso e o instalador abre o app de novo.
         // Só roda com a música parada (não corta o que você está ouvindo); se estiver tocando, tenta de novo no próximo ciclo.
-        async Task UpdSilentInstallAsync(UpdateInfo info)
+        async Task<bool> UpdSilentInstallAsync(UpdateInfo info)
         {
             bool playing = false;
             try { playing = _mp != null && _mp.IsPlaying; } catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not read playback state: " + ex.Message); }
-            if (playing) { SetUpdStatus("Versão " + info.Version.ToString(3) + " disponível: instala quando a música parar."); return; }
+            if (playing) { SetUpdStatus("Versão " + info.Version.ToString(3) + " disponível: não instala sozinho com música tocando."); return false; }   // false = mostra a janela com a opção de atualizar
             try
             {
                 SetUpdStatus("Baixando a versão " + info.Version.ToString(3) + " em segundo plano…");
@@ -363,17 +363,19 @@ namespace AzulGroove
                     file = await UpdDownloadAsync(info, pct => SetUpdStatus("Baixando atualização… " + pct + "%"), limit.Token);
                 bool playingNow = false;
                 try { playingNow = _mp != null && _mp.IsPlaying; } catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not read playback state: " + ex.Message); }
-                if (playingNow) { SetUpdStatus("Versão " + info.Version.ToString(3) + " baixada: instala quando a música parar."); return; }
+                if (playingNow) { SetUpdStatus("Versão " + info.Version.ToString(3) + " baixada: não instala sozinho com música tocando."); return false; }
                 SetUpdStatus("Instalando a atualização…");
                 Toast("Atualizando o Azul Groove… o app abre de novo sozinho");
                 await Task.Delay(1500);
                 UpdLaunchInstaller(file);
                 Close();
+                return true;
             }
             catch (Exception ex)
             {
                 App.LogError("Atualização automática", ex);
                 SetUpdStatus("Não foi possível atualizar sozinho: " + ex.Message);
+                return false;   // falhou: mostra a janela para você escolher
             }
         }
 

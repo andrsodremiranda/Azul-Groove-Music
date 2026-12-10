@@ -33,9 +33,10 @@ namespace AzulGroove
     public partial class MainWindow
     {
         const string UnknownArtist = "Artista desconhecido";
-        const string YtFolderPlaylistName = "Azul Groove YouTube";
+        const string YtFolderPlaylistName = "Músicas baixadas";
+        const string OldYtFolderPlaylistName = "Azul Groove YouTube";   // nome nas versões antigas (a playlist é renomeada sozinha)
         static readonly string FoldersFile = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzulGroove", "folders.json");
-        // Arquivos temporários do yt-dlp (ex.: "título [id].f137.mp4") não entram na biblioteca
+        // Arquivos temporários de download (ex.: "título [id].f137.mp4") não entram na biblioteca
         static readonly Regex YtTempRx = new Regex(@"\.f\d{2,4}\.[A-Za-z0-9]+$|\.temp\.[A-Za-z0-9]+$", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
         readonly List<string> libraryRoots = new List<string>();
@@ -98,7 +99,7 @@ namespace AzulGroove
             if (watchersOn) RebuildWatchers();
         }
 
-        // Pastas da biblioteca + a pasta do YouTube (sem repetir pastas contidas em outras)
+        // Pastas da biblioteca + a pasta de downloads (sem repetir pastas contidas em outras)
         List<string> ScanRoots()
         {
             var all = new List<string>(libraryRoots);
@@ -219,12 +220,7 @@ namespace AzulGroove
                     Toast("Biblioteca atualizada: " + string.Join(", ", parts));
                     if (autoQueue && addedItems.Count > 0)
                     {
-                        // o lote de hora em hora promete "sem mexer na fila": o vigia de pastas não pode enfileirar o que ele baixou
-                        string autoDir = string.IsNullOrWhiteSpace(ytFolder) ? null : System.IO.Path.Combine(ytFolder, "Audio", "Automatico") + System.IO.Path.DirectorySeparatorChar;
-                        var forQueue = smartBatchRunning && autoDir != null
-                            ? addedItems.Where(i => !i.FilePath.StartsWith(autoDir, StringComparison.OrdinalIgnoreCase)).ToList()
-                            : addedItems;
-                        if (forQueue.Count > 0) AutoEnqueue(forQueue);
+                        AutoEnqueue(addedItems);
                     }   // só quando o vigia de pastas achou arquivo novo com o app aberto
                 }
                 else if (!silent) Toast("A biblioteca já está em dia");
@@ -305,7 +301,7 @@ namespace AzulGroove
                     watchTimer.Tick += async (a, b) =>
                     {
                         watchTimer.Stop();
-                        if (ytBusy || ytDlLock.CurrentCount == 0) { watchTimer.Start(); return; }   // espera a sincronização / o download do YouTube terminar (os arquivos temporários do yt-dlp não entram na biblioteca)
+                        if (ytDlLock.CurrentCount == 0) { watchTimer.Start(); return; }   // espera o download do addon terminar (os arquivos temporários do yt-dlp não entram na biblioteca)
                         try { await RefreshLibraryAsync(true, true); }
                         catch (Exception ex) { App.LogError("LibraryWatcher", ex); }
                     };
@@ -314,7 +310,7 @@ namespace AzulGroove
             }));
         }
 
-        // ---------- Playlist automática da pasta "Azul Groove YouTube" ----------
+        // ---------- Playlist automática da pasta de downloads ("Músicas baixadas") ----------
         void SyncYtFolderPlaylist()
         {
             try
@@ -329,6 +325,8 @@ namespace AzulGroove
                     .ToList();
                 SavedPlaylist pl = playlists.FirstOrDefault(p => p.Auto && p.Smart == null) ??
                     playlists.FirstOrDefault(p => string.Equals(p.Name, YtFolderPlaylistName, StringComparison.OrdinalIgnoreCase));
+                bool renamed = pl != null && string.Equals(pl.Name, OldYtFolderPlaylistName, StringComparison.OrdinalIgnoreCase);
+                if (renamed) pl.Name = YtFolderPlaylistName;
                 if (pl == null)
                 {
                     if (files.Count == 0) return;
@@ -338,13 +336,13 @@ namespace AzulGroove
                 {
                     bool same = pl.Auto && pl.Files != null && pl.Files.Count == files.Count &&
                                 pl.Files.SequenceEqual(files, StringComparer.OrdinalIgnoreCase);
-                    if (same) return;
+                    if (same && !renamed) return;
                     pl.Auto = true; pl.Files = files;
                 }
                 SavePlaylists();
                 if (page == 5) RefreshPlaylistTracks();
             }
-            catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not sync the YouTube folder playlist: " + ex.Message); }
+            catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not sync the downloads folder playlist: " + ex.Message); }
         }
 
         // ---------- Playlists: renomear e adicionar pelo botão direito ----------
@@ -405,7 +403,7 @@ namespace AzulGroove
             Item item = MenuItemOf(parent);
             parent.Items.Clear();
             if (item == null) return;
-            var editable = playlists.Where(p => !p.Auto).ToList();   // a playlist automática do YouTube é refeita sozinha
+            var editable = playlists.Where(p => !p.Auto).ToList();   // a playlist automática dos downloads é refeita sozinha
             foreach (SavedPlaylist playlist in editable)
             {
                 SavedPlaylist target = playlist;

@@ -194,21 +194,24 @@
             </Border>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,0,0,6">
             <StackPanel>
+              <TextBlock Text="Descobrir" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Mute}" Opacity="0.75" Margin="28,6,0,2"/>
               <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" GroupName="nav" Uid="0" Tag="&#xE80F;" Content="Início" IsChecked="True" Checked="Nav_Checked"/>
               <RadioButton x:Name="NavRecs" Style="{StaticResource Nav}" GroupName="nav" Uid="11" Tag="&#xE734;" Content="Recomendados" Checked="Nav_Checked"/>
-              <RadioButton x:Name="NavMusic" Style="{StaticResource Nav}" GroupName="nav" Uid="1" Tag="&#xE8D6;" Content="Biblioteca de músicas" Checked="Nav_Checked"/>
-              <RadioButton x:Name="NavVideo" Style="{StaticResource Nav}" GroupName="nav" Uid="2" Tag="&#xE714;" Content="Biblioteca de vídeos" Checked="Nav_Checked"/>
+              <RadioButton x:Name="NavImport" Style="{StaticResource Nav}" GroupName="nav" Uid="6" Tag="&#xE896;" Content="Importar" Visibility="Collapsed" Checked="Nav_Checked"/>
+              <TextBlock Text="Biblioteca" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Mute}" Opacity="0.75" Margin="28,14,0,2"/>
+              <RadioButton x:Name="NavMusic" Style="{StaticResource Nav}" GroupName="nav" Uid="1" Tag="&#xE8D6;" Content="Músicas" Checked="Nav_Checked"/>
+              <RadioButton x:Name="NavVideo" Style="{StaticResource Nav}" GroupName="nav" Uid="2" Tag="&#xE714;" Content="Vídeos" Checked="Nav_Checked"/>
               <RadioButton x:Name="NavArtists" Style="{StaticResource Nav}" GroupName="nav" Uid="7" Tag="&#xE77B;" Content="Artistas" Checked="Nav_Checked" Click="NavGroup_Click"/>
               <RadioButton x:Name="NavAlbums" Style="{StaticResource Nav}" GroupName="nav" Uid="8" Tag="&#xE93C;" Content="Álbuns" Checked="Nav_Checked" Click="NavGroup_Click"/>
-              <Rectangle Height="1" Fill="#1F78AAFF" Margin="18,10"/>
-              <RadioButton x:Name="NavQueue" Style="{StaticResource Nav}" GroupName="nav" Uid="3" Tag="&#xE8FD;" Content="Fila de reprodução" Checked="Nav_Checked"/>
-              <RadioButton x:Name="NavNow" Style="{StaticResource Nav}" GroupName="nav" Uid="4" Tag="&#xE768;" Content="Tocando agora" Checked="Nav_Checked"/>
               <RadioButton x:Name="NavPlaylists" Style="{StaticResource Nav}" GroupName="nav" Uid="5" Tag="&#xE8A5;" Content="Playlists" Checked="Nav_Checked"/>
-              <RadioButton x:Name="NavHistory" Style="{StaticResource Nav}" GroupName="nav" Uid="12" Tag="&#xE81C;" Content="Histórico" Checked="Nav_Checked"/>
-              <RadioButton x:Name="NavYouTube" Style="{StaticResource Nav}" GroupName="nav" Uid="6" Tag="&#xE896;" Content="YouTube" Checked="Nav_Checked"/>
+              <TextBlock Text="Agora" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Mute}" Opacity="0.75" Margin="28,14,0,2"/>
+              <RadioButton x:Name="NavNow" Style="{StaticResource Nav}" GroupName="nav" Uid="4" Tag="&#xE768;" Content="Tocando agora" Checked="Nav_Checked"/>
+              <RadioButton x:Name="NavQueue" Style="{StaticResource Nav}" GroupName="nav" Uid="3" Tag="&#xE8FD;" Content="Fila de reprodução" Checked="Nav_Checked"/>
+              <RadioButton x:Name="NavHistory" Style="{StaticResource Nav}" GroupName="nav" Uid="12" Tag="&#xE81C;" Content="Seus dados" Checked="Nav_Checked"/>
             </StackPanel>
             </ScrollViewer>
             <StackPanel Grid.Row="3" Margin="16,0,16,16">
+              <TextBlock Text="App" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource Mute}" Opacity="0.75" Margin="12,0,0,2"/>
               <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" GroupName="nav" Uid="9" Tag="&#xE713;" Content="Configurações" Checked="Nav_Checked" Margin="-16,0,-16,6"/>
               <RadioButton x:Name="NavAbout" Style="{StaticResource Nav}" GroupName="nav" Uid="10" Tag="&#xE946;" Content="Sobre" Checked="Nav_Checked" Margin="-16,0,-16,6"/>
               <Button Style="{StaticResource PillBtn}" Content="Abrir pasta" Click="Folder_Click" Margin="0,0,0,8"/>
@@ -245,32 +248,15 @@
               </StackPanel>
             </Grid>
             <StackPanel Grid.Row="1">
-            <!-- Vídeos recomendados (só no Início) -->
-            <StackPanel x:Name="HomeRecPanel" Visibility="Collapsed" Margin="2,0,16,14">
-              <Grid>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                  <TextBlock Text="Vídeos recomendados" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}"/>
-                  <TextBlock x:Name="HomeRecStatus" FontSize="12" Foreground="{StaticResource Mute}" VerticalAlignment="Center" Margin="12,1,0,0"/>
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                  <Button x:Name="HomeRecToggle" Style="{StaticResource PillBtn}" Padding="12,4" FontSize="12" Content="Ocultar" ToolTip="Recolher ou mostrar a fileira" Click="HomeRecToggle_Click" Margin="0,0,8,0"/>
-                  <Button Style="{StaticResource PillBtn}" Padding="12,4" FontSize="12" Content="Atualizar" ToolTip="Buscar outras recomendações" Click="HomeRecRefresh_Click"/>
-                </StackPanel>
-              </Grid>
-              <ScrollViewer x:Name="HomeRecScroll" Margin="0,10,0,0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" PreviewMouseWheel="HomeRecScroll_Wheel">
-                <ItemsControl x:Name="HomeRecList" Focusable="False" ItemTemplate="{StaticResource RecCardT}">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-
-                </ItemsControl>
-              </ScrollViewer>
-            </StackPanel>
-            <!-- Resultados do YouTube (busca) -->
+            <!-- Seções que os addons trazem para o Início -->
+            <StackPanel x:Name="AddonHomeHost" Visibility="Collapsed"/>
+            <!-- Resultados da busca (addons) -->
             <Border x:Name="YtSearchPanel" Visibility="Collapsed" Margin="2,0,16,14" Padding="14,10" CornerRadius="12" Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1">
               <StackPanel>
                 <Grid>
                   <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                  <TextBlock x:Name="YtSearchTitle" Text="No YouTube" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" VerticalAlignment="Center"/>
-                  <Button x:Name="YtDownloadAllBtn" Grid.Column="1" Style="{StaticResource PillBtn}" Padding="12,4" FontSize="12" Content="Baixar todas (MP3)" ToolTip="Baixa todas as faixas da lista como MP3, uma de cada vez" Visibility="Collapsed" Margin="0,0,12,0" Click="YtDownloadAll_Click"/>
+                  <TextBlock x:Name="YtSearchTitle" Text="Nos addons" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" VerticalAlignment="Center"/>
+                  <Button x:Name="YtSourcesBtn" Grid.Column="1" Style="{StaticResource PillBtn}" Padding="12,4" Margin="0,0,12,0" Content="Fontes" VerticalAlignment="Center" ToolTip="Escolher onde buscar" Click="YtSources_Click"/>
                   <TextBlock x:Name="YtSearchStatus" Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Foreground="{StaticResource Mute}"/>
                 </Grid>
                 <ScrollViewer MaxHeight="312" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" Margin="0,8,0,0">
@@ -658,43 +644,6 @@
                           <Button Grid.Column="1" Style="{StaticResource PillBtn}" Content="Escolher" VerticalAlignment="Center" Click="PrefTaste_Click"/>
                         </Grid>
                       </Border>
-                    <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                      <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                          <TextBlock Text="Baixar músicas novas do YouTube" FontSize="14" FontWeight="SemiBold"/>
-                          <TextBlock Text="A fila inteligente também baixa sozinha músicas que você ainda não tem, parecidas com as que você mais ouve, e coloca como a próxima da fila. Salva em Audio\Automatico (máx. 60). Usa a internet; desligue se não quiser." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                        </StackPanel>
-                        <CheckBox x:Name="PrefSmartDl" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefSmartDl_Click"/>
-                      </Grid>
-                    </Border>
-                    <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                      <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                          <TextBlock Text="Baixar em lote a cada hora" FontSize="14" FontWeight="SemiBold"/>
-                          <TextBlock Text="De hora em hora, baixa de uma vez uma quantidade grande de músicas novas pelo seu gosto (sem interromper o que está tocando). Precisa de 'Baixar músicas novas do YouTube' ligado, respeita o limite de músicas automáticas e não roda com o notebook na bateria." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                        </StackPanel>
-                        <CheckBox x:Name="PrefSmartBatch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefSmartBatch_Click"/>
-                      </Grid>
-                    </Border>
-                    <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                      <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="Quantas músicas baixar em cada lote" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                        <Button x:Name="PrefSmartBatchBtn" Grid.Column="1" Style="{StaticResource PillBtn}" Content="Músicas por lote: 25" VerticalAlignment="Center" Click="PrefSmartBatchCount_Click"/>
-                      </Grid>
-                    </Border>
-                    <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0">
-                      <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                          <TextBlock Text="Limite de músicas automáticas" FontSize="14" FontWeight="SemiBold"/>
-                          <TextBlock Text="Máximo de arquivos que a fila inteligente guarda em Audio\Automatico. Clique para mudar." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                        </StackPanel>
-                        <Button x:Name="PrefAutoMaxBtn" Grid.Column="1" Style="{StaticResource PillBtn}" Content="60 arquivos" VerticalAlignment="Center" Click="PrefAutoMax_Click"/>
-                      </Grid>
-                    </Border>
                     </StackPanel>
                   </Border>
                 </StackPanel>
@@ -707,73 +656,37 @@
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Colocar músicas novas no player" FontSize="14" FontWeight="SemiBold"/>
-                            <TextBlock Text="Música baixada do YouTube ou copiada para uma pasta da biblioteca entra sozinha na fila (e já toca, se o player estiver parado)." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                            <TextBlock Text="Música baixada por um addon ou copiada para uma pasta da biblioteca entra sozinha na fila (e já toca, se o player estiver parado)." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                           </StackPanel>
                           <CheckBox x:Name="PrefAutoQueue" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefAutoQueue_Click"/>
                         </Grid>
                       </Border>
-                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Buscar também no YouTube" FontSize="14" FontWeight="SemiBold"/>
-                            <TextBlock Text="Ao pesquisar, mostra resultados do YouTube e deixa baixar a música (MP3) ou o vídeo para o aparelho. Também mostra sugestões do YouTube enquanto você digita. Usa a internet e envia o texto digitado ao YouTube." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                          </StackPanel>
-                          <CheckBox x:Name="PrefYtSearch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefYtSearch_Click"/>
-                        </Grid>
-                      </Border>
-                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Vídeos recomendados no Início" FontSize="14" FontWeight="SemiBold"/>
-                            <TextBlock Text="Mostra no Início uma fileira de vídeos do YouTube parecidos com o que você ouve e com os gostos que marcou. Usa a internet e envia ao YouTube só termos de busca (nomes de artistas e estilos)." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                          </StackPanel>
-                          <CheckBox x:Name="PrefHomeRecs" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefHomeRecs_Click"/>
-                        </Grid>
-                      </Border>
                     </StackPanel>
                   </Border>
-                  <TextBlock Text="Outros serviços de música" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,8"/>
-                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
-                    <StackPanel>
-                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Buscar também no SoundCloud" FontSize="14" FontWeight="SemiBold"/>
-                            <TextBlock Text="Ao pesquisar, mostra também faixas do SoundCloud: dá para ouvir na hora ou baixar o áudio (MP3). Funciona sozinho, sem conta. Usa a internet e envia o texto da busca ao SoundCloud. Faixas só para assinantes podem tocar apenas um trecho." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                          </StackPanel>
-                          <CheckBox x:Name="PrefScSearch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefScSearch_Click"/>
-                        </Grid>
-                      </Border>
-                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Buscar também no Bandcamp" FontSize="14" FontWeight="SemiBold"/>
-                            <TextBlock Text="Ao pesquisar, tenta mostrar também faixas do Bandcamp (música independente): dá para ouvir na hora ou baixar o áudio (MP3). Funciona sem conta. Usa a internet e envia o texto da busca ao Bandcamp. Se nada aparecer, cole o link da faixa ou do álbum direto na busca." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                          </StackPanel>
-                          <CheckBox x:Name="PrefBcSearch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefBcSearch_Click"/>
-                        </Grid>
-                      </Border>
-                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Buscar também no Mixcloud" FontSize="14" FontWeight="SemiBold"/>
-                            <TextBlock Text="Ao pesquisar, mostra também sets de DJ, mixes e programas de rádio do Mixcloud: dá para ouvir na hora ou baixar o áudio (MP3). Funciona sem conta. Usa a internet e envia o texto da busca ao Mixcloud." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                          </StackPanel>
-                          <CheckBox x:Name="PrefMcSearch" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefMcSearch_Click"/>
-                        </Grid>
-                      </Border>
-                      <Border Padding="18,14" BorderThickness="0">
-                        <StackPanel>
-                          <TextBlock Text="Colar um link na busca" FontSize="14" FontWeight="SemiBold"/>
-                          <TextBlock Text="Cole na busca o link de uma playlist, álbum ou faixa do Spotify, ou de qualquer site que o yt-dlp entenda (Bandcamp, Mixcloud, Vimeo, Audiomack...). As faixas aparecem na lista; use Baixar todas para trazer a lista inteira em MP3. As faixas do Spotify tocam e baixam pelo YouTube (o Spotify não permite baixar direto). Não precisa ligar nenhuma opção acima." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                  <TextBlock Text="Addons" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,8"/>
+                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,10">
+                    <Border Padding="18,14">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                          <TextBlock Text="Fontes e sugestões de busca" FontSize="14" FontWeight="SemiBold"/>
+                          <TextBlock Text="Escolha em quais fontes (as que os addons oferecem) o app procura músicas e de onde vêm as sugestões enquanto você digita." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                         </StackPanel>
-                      </Border>
-                    </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource PillBtn}" Padding="18,9" Content="Abrir" VerticalAlignment="Center" Click="PrefSources_Click"/>
+                      </Grid>
+                    </Border>
+                  </Border>
+                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
+                    <Border Padding="18,14">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                          <TextBlock Text="Gerenciar addons" FontSize="14" FontWeight="SemiBold"/>
+                          <TextBlock Text="Addons dão ao app novas fontes de música (buscar, ouvir e baixar), como os addons do Stremio. Instale pelo link do GitHub do addon ou colando o JSON. Cada addon é de quem o criou: instale só de quem você confia." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Style="{StaticResource PillBtn}" Padding="18,9" Content="Abrir" VerticalAlignment="Center" Click="PrefAddons_Click"/>
+                      </Grid>
+                    </Border>
                   </Border>
                   <TextBlock Text="Ferramentas" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,8"/>
                   <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
@@ -786,16 +699,6 @@
                           <TextBlock Text="Procura a mesma música repetida na biblioteca" FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                           </StackPanel>
                           <Button Grid.Column="1" Style="{StaticResource PillBtn}" FontFamily="Segoe MDL2 Assets" FontSize="15" Padding="16,9" Content="&#xE76C;" VerticalAlignment="Center" Click="FindDuplicates_Click"/>
-                        </Grid>
-                      </Border>
-                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                          <TextBlock Text="Meu resumo de uso" FontSize="14" FontWeight="SemiBold"/>
-                          <TextBlock Text="Mais ouvidas, artistas e horários" FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                          </StackPanel>
-                          <Button Grid.Column="1" Style="{StaticResource PillBtn}" FontFamily="Segoe MDL2 Assets" FontSize="15" Padding="16,9" Content="&#xE76C;" VerticalAlignment="Center" Click="Stats_Click"/>
                         </Grid>
                       </Border>
                       <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
@@ -867,7 +770,7 @@
                           <TextBlock Text="Pasta de downloads" FontSize="14" FontWeight="SemiBold"/>
                           <TextBlock x:Name="PrefYtFolderTxt" FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                           </StackPanel>
-                          <Button Grid.Column="1" Style="{StaticResource PillBtn}" FontFamily="Segoe MDL2 Assets" FontSize="15" Padding="16,9" Content="&#xE838;" ToolTip="Onde as músicas e vídeos baixados do YouTube são salvos" VerticalAlignment="Center" Click="PrefYtFolder_Click"/>
+                          <Button Grid.Column="1" Style="{StaticResource PillBtn}" FontFamily="Segoe MDL2 Assets" FontSize="15" Padding="16,9" Content="&#xE838;" ToolTip="Onde as músicas e vídeos baixados pelos addons são salvos" VerticalAlignment="Center" Click="PrefYtFolder_Click"/>
                         </Grid>
                       </Border>
                       <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
@@ -884,7 +787,7 @@
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                           <TextBlock Text="Limpar cache da busca" FontSize="14" FontWeight="SemiBold"/>
-                          <TextBlock Text="Apaga as buscas do YouTube salvas no aparelho" FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          <TextBlock Text="Apaga as buscas online salvas no aparelho" FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                           </StackPanel>
                           <Button Grid.Column="1" Style="{StaticResource PillBtn}" FontFamily="Segoe MDL2 Assets" FontSize="15" Padding="16,9" Content="&#xE74D;" VerticalAlignment="Center" Click="PrefYtCacheClear_Click"/>
                         </Grid>
@@ -1025,6 +928,7 @@
                   </StackPanel>
                 </Border>
                 <TextBlock x:Name="UpdStatusTxt" FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="2,0,0,10"/>
+                <Button x:Name="PrefUpdateInstall" Style="{StaticResource PillBtn}" Visibility="Collapsed" HorizontalAlignment="Left" Padding="22,10" Margin="2,0,0,12" Content="Atualizar agora" Click="PrefUpdateInstall_Click"/>
                 </StackPanel>
                 <StackPanel x:Name="AboutTabNews" Visibility="Collapsed"/>
                 <StackPanel x:Name="AboutTabCred" Visibility="Collapsed">
@@ -1054,13 +958,6 @@
                       <Border Padding="18,13" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                         <Grid>
                           <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                          <TextBlock Text="yt-dlp" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,14,0"/>
-                          <TextBlock Grid.Column="1" Text="Busca e download de músicas do YouTube." FontSize="12.5" Foreground="{StaticResource Mute}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                        </Grid>
-                      </Border>
-                      <Border Padding="18,13" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                           <TextBlock Text="FFmpeg" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,14,0"/>
                           <TextBlock Grid.Column="1" Text="Conversão dos downloads para MP3." FontSize="12.5" Foreground="{StaticResource Mute}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         </Grid>
@@ -1081,23 +978,26 @@
                       </Border>
                   </StackPanel>
                 </Border>
-                <TextBlock Text="Cada componente segue a licença de seus autores. O Azul Groove Music não é afiliado ao YouTube, Google ou VideoLAN. Baixe apenas conteúdo que você tem direito de baixar." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="2,4,0,16"/>
+                <TextBlock Text="Cada componente segue a licença de seus autores. O Azul Groove Music não é afiliado a VideoLAN nem a nenhum serviço de música. Os addons são feitos por terceiros: baixe apenas conteúdo que você tem direito de baixar." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="2,4,0,16"/>
                 </StackPanel>
               </StackPanel>
             </ScrollViewer>
           </Grid>
 
           <!-- Recomendados -->
+          <!-- Seus dados: Histórico, Resumo de uso e Retrospectiva (abas montadas em código) -->
           <Grid x:Name="HistoryView" Visibility="Collapsed" Margin="40,18,24,0">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-            <Grid Margin="0,0,16,18">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Grid Margin="0,0,16,12">
               <StackPanel>
-                <TextBlock Text="Histórico" FontSize="40" FontWeight="SemiBold"/>
+                <TextBlock Text="Seus dados" FontSize="40" FontWeight="SemiBold"/>
                 <TextBlock x:Name="HistSub" Text="O que você ouviu, da mais recente para a mais antiga" FontSize="17" FontWeight="SemiBold" Margin="2,26,0,0"/>
               </StackPanel>
-              <Button Style="{StaticResource PillBtn}" Padding="14,6" FontSize="12" Content="Limpar histórico" HorizontalAlignment="Right" VerticalAlignment="Bottom" Click="HistClear_Click"/>
+              <Button x:Name="HistClearBtn" Style="{StaticResource PillBtn}" Padding="14,6" FontSize="12" Content="Limpar histórico" HorizontalAlignment="Right" VerticalAlignment="Bottom" Click="HistClear_Click"/>
             </Grid>
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel x:Name="DataTabs" Grid.Row="1" Orientation="Horizontal" Margin="0,0,16,14"/>
+            <Grid Grid.Row="2">
+            <ScrollViewer x:Name="DataHistPane" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
               <StackPanel Margin="0,0,16,24">
                 <TextBlock x:Name="HistEmpty" Text="Nada por aqui ainda. As músicas entram no histórico depois de tocar por uns 30 segundos." FontSize="13" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="2,4,0,0"/>
                 <ItemsControl x:Name="HistList" Focusable="False">
@@ -1129,6 +1029,13 @@
                 </ItemsControl>
               </StackPanel>
             </ScrollViewer>
+            <ScrollViewer x:Name="DataStatsPane" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+              <StackPanel x:Name="DataStatsHost" Margin="0,0,16,24"/>
+            </ScrollViewer>
+            <ScrollViewer x:Name="DataRecapPane" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+              <StackPanel x:Name="DataRecapHost" Margin="0,0,16,24"/>
+            </ScrollViewer>
+            </Grid>
           </Grid>
           <Grid x:Name="RecsView" Visibility="Collapsed" Margin="40,18,24,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -1144,26 +1051,8 @@
                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                   </ItemsControl>
                 </StackPanel>
-                <Grid Margin="2,0,0,12">
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Em alta agora" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}"/>
-                    <TextBlock x:Name="TrendStatus" FontSize="12" Foreground="{StaticResource Mute}" VerticalAlignment="Center" Margin="12,1,0,0"/>
-                  </StackPanel>
-                  <Button Style="{StaticResource PillBtn}" Padding="14,5" FontSize="12" Content="Atualizar" ToolTip="Buscar o que está em alta" HorizontalAlignment="Right" Click="TrendRefresh_Click"/>
-                </Grid>
-                <ItemsControl x:Name="TrendYtList" Focusable="False" ItemTemplate="{StaticResource RecCardT}" Margin="0,0,0,18">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                </ItemsControl>
-                <Grid Margin="2,0,0,12">
-                  <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="No YouTube para você" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}"/>
-                    <TextBlock x:Name="RecsStatus" FontSize="12" Foreground="{StaticResource Mute}" VerticalAlignment="Center" Margin="12,1,0,0"/>
-                  </StackPanel>
-                  <Button Style="{StaticResource PillBtn}" Padding="14,5" FontSize="12" Content="Atualizar" ToolTip="Buscar outras recomendações" HorizontalAlignment="Right" Click="HomeRecRefresh_Click"/>
-                </Grid>
-                <ItemsControl x:Name="RecsYtList" Focusable="False" ItemTemplate="{StaticResource RecCardT}" Margin="0,0,0,18">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                </ItemsControl>
+                <!-- Seções que os addons trazem para Recomendados -->
+                <StackPanel x:Name="AddonRecsHost"/>
                 <StackPanel x:Name="RecsTopPanel" Margin="0,0,0,8">
                   <TextBlock Text="Mais ouvidas por você" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,12"/>
                   <ItemsControl x:Name="RecsTopList" Focusable="False" ItemTemplate="{StaticResource CardT}"><ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel></ItemsControl>
@@ -1180,45 +1069,44 @@
             </ScrollViewer>
           </Grid>
 
-          <!-- YouTube: sincronizar playlists -->
-          <Grid x:Name="YtView" Visibility="Collapsed" Margin="40,18,24,0">
+          <!-- Importar links/playlists (página do addon) -->
+          <Grid x:Name="ImportView" Visibility="Collapsed" Margin="40,18,24,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <StackPanel Margin="0,0,16,22">
-              <TextBlock Text="YouTube" FontSize="40" FontWeight="SemiBold"/>
-              <TextBlock Text="Sincronize playlists do YouTube e do YouTube Music" FontSize="17" FontWeight="SemiBold" Margin="2,26,0,0"/>
+              <TextBlock x:Name="ImportTitle" Text="Importar" FontSize="40" FontWeight="SemiBold"/>
+              <TextBlock x:Name="ImportHint" FontSize="17" FontWeight="SemiBold" Margin="2,26,0,0"/>
             </StackPanel>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
               <StackPanel Margin="0,0,16,24" MaxWidth="900" HorizontalAlignment="Left">
-                <TextBlock Text="Links das playlists (um por linha)" FontSize="14" FontWeight="SemiBold" Margin="2,0,0,8"/>
+                <TextBlock Text="Links (um por linha)" FontSize="14" FontWeight="SemiBold" Margin="2,0,0,8"/>
                 <Border CornerRadius="12" Background="#14FFFFFF" BorderBrush="#26FFFFFF" BorderThickness="1">
-                  <TextBox x:Name="YtLinks" AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="110" MaxHeight="200" VerticalScrollBarVisibility="Auto"
+                  <TextBox x:Name="ImportLinks" AcceptsReturn="True" TextWrapping="NoWrap" MinHeight="110" MaxHeight="200" VerticalScrollBarVisibility="Auto"
                            Background="Transparent" BorderThickness="0" Foreground="{StaticResource Foam}" CaretBrush="{DynamicResource Cyan}" Padding="12,10"
                            FocusVisualStyle="{StaticResource FocusRing}"/>
                 </Border>
                 <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                  <ComboBox x:Name="YtMode" Width="190" Height="36" SelectedIndex="0" FocusVisualStyle="{StaticResource FocusRing}">
+                  <ComboBox x:Name="ImportMode" Width="190" Height="36" SelectedIndex="0" FocusVisualStyle="{StaticResource FocusRing}">
                     <ComboBoxItem Content="Áudio (MP3)"/>
                     <ComboBoxItem Content="Vídeo (MP4)"/>
                   </ComboBox>
-                  <Button Style="{StaticResource PillBtn}" Content="Escolher pasta" Margin="12,0,0,0" Click="YtFolder_Click"/>
+                  <Button Style="{StaticResource PillBtn}" Content="Escolher pasta" Margin="12,0,0,0" Click="ImportFolder_Click"/>
                 </StackPanel>
-                <TextBlock x:Name="YtFolder" FontSize="12.5" Foreground="{StaticResource Mute}" Margin="2,10,0,0" TextTrimming="CharacterEllipsis"/>
+                <TextBlock x:Name="ImportFolderTxt" FontSize="12.5" Foreground="{StaticResource Mute}" Margin="2,10,0,0" TextTrimming="CharacterEllipsis"/>
                 <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
-                  <Button x:Name="YtTestBtn" Style="{StaticResource PillBtn}" Content="Testar link" Padding="22,10" Click="YtTest_Click"/>
-                  <Button x:Name="YtSyncBtn" Style="{StaticResource PillBtn}" Content="Sincronizar" Padding="28,10" Margin="12,0,0,0" Click="YtSync_Click"/>
-                  <Button x:Name="YtCancelBtn" Style="{StaticResource PillBtn}" Content="Cancelar" Margin="12,0,0,0" Visibility="Collapsed" Click="YtCancel_Click"/>
+                  <Button x:Name="ImportTestBtn" Style="{StaticResource PillBtn}" Content="Testar link" Padding="22,10" Click="ImportTest_Click"/>
+                  <Button x:Name="ImportSyncBtn" Style="{StaticResource PillBtn}" Content="Sincronizar" Padding="28,10" Margin="12,0,0,0" Click="ImportSync_Click"/>
+                  <Button x:Name="ImportCancelBtn" Style="{StaticResource PillBtn}" Content="Cancelar" Margin="12,0,0,0" Visibility="Collapsed" Click="ImportCancel_Click"/>
                 </StackPanel>
-                <ProgressBar x:Name="YtBar" Height="8" Margin="0,18,0,0" Minimum="0" Maximum="100" Visibility="Collapsed"/>
-                <TextBlock x:Name="YtStatus" FontSize="13.5" TextWrapping="Wrap" Margin="2,12,0,0"/>
-                <TextBox x:Name="YtLog" IsReadOnly="True" MinHeight="150" MaxHeight="260" Margin="0,14,0,0" Padding="10,8" FontFamily="Consolas" FontSize="12"
+                <ProgressBar x:Name="ImportBar" Height="8" Margin="0,18,0,0" Minimum="0" Maximum="100" Visibility="Collapsed"/>
+                <TextBlock x:Name="ImportStatus" FontSize="13.5" TextWrapping="Wrap" Margin="2,12,0,0"/>
+                <TextBox x:Name="ImportLog" IsReadOnly="True" MinHeight="150" MaxHeight="260" Margin="0,14,0,0" Padding="10,8" FontFamily="Consolas" FontSize="12"
                          VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap"
                          Background="#26000822" BorderBrush="#26FFFFFF" BorderThickness="1" Foreground="{StaticResource Mute}"/>
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
-                  <Button Style="{StaticResource PillBtn}" Content="Abrir logs" Padding="18,8" Click="YtOpenLogs_Click"/>
-                  <Button Style="{StaticResource PillBtn}" Content="Copiar log" Padding="18,8" Margin="12,0,0,0" Click="YtCopyLog_Click"/>
+                  <Button Style="{StaticResource PillBtn}" Content="Copiar log" Padding="18,8" Click="ImportCopyLog_Click"/>
                 </StackPanel>
                 <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{StaticResource Mute}" Margin="2,14,0,0"
-                           Text="Na primeira vez o app baixa o yt-dlp e o ffmpeg (cerca de 100 MB). Use apenas com conteúdo que você tem direito de baixar; o download pode ir contra os termos de uso do YouTube."/>
+                           Text="Esta página é do addon instalado: é ele que lê os links e baixa as músicas. Use apenas com conteúdo que você tem direito de baixar."/>
               </StackPanel>
             </ScrollViewer>
           </Grid>

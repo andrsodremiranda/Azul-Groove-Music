@@ -15,7 +15,7 @@ namespace AzulGroove
         // Suba este número quando acrescentar perguntas novas: quem já usa o app vê o assistente de novo uma vez.
         const int TasteCurrentVersion = 1;
 
-        // (rótulo mostrado, palavras que aparecem no nome/artista/álbum/pasta e nas buscas do YouTube)
+        // (rótulo mostrado, palavras que aparecem no nome/artista/álbum/pasta e nas buscas)
         static readonly string[][] TasteGenreList =
         {
             new[] { "Sertanejo", "sertanejo" }, new[] { "Funk", "funk" }, new[] { "Pagode", "pagode", "samba" },
@@ -362,22 +362,6 @@ namespace AzulGroove
 
         // Peso da "novidade" para a fila (0 = só conhecidas, 1 = equilibrado, 2 = descobrir)
         double TasteNoveltyWeight => prefs.TasteDiscovery == 0 ? 0.6 : prefs.TasteDiscovery == 2 ? 1.6 : 1.0;
-
-        // Termos de busca para o YouTube quando o app ainda não tem histórico para usar de "semente"
-        string TasteSeedQuery()
-        {
-            if (!TasteHasData) return null;
-            var parts = new List<string>();
-            if (prefs.TasteArtists.Count > 0) parts.Add(prefs.TasteArtists[smartRnd.Next(prefs.TasteArtists.Count)]);
-            else if (prefs.TasteGenres.Count > 0)
-            {
-                string g = prefs.TasteGenres[smartRnd.Next(prefs.TasteGenres.Count)];
-                string[] row = TasteGenreList.FirstOrDefault(x => x[0] == g);
-                parts.Add(row != null ? row[1] : g);
-                parts.Add("músicas populares");
-            }
-            return string.Join(" ", parts);
-        }
 
         // ---------- Pronto para a tela inicial (futuro) ----------
         // Devolve até "max" músicas da biblioteca que combinam com o que a pessoa marcou e com o que ouve.

@@ -20,10 +20,9 @@ namespace AzulGroove
     // procura o instalador "AzulGrooveMusic-Setup*.exe" e, se houver versão mais nova, oferece baixar e instalar.
     public partial class MainWindow
     {
-        const string UpdateRepo = "andrsodremiranda/Azul-Groove-Music";
-        const string UpdateApi = "https://api.github.com/repos/" + UpdateRepo + "/releases/latest";
-        const string UpdateReleasesUrl = "https://github.com/" + UpdateRepo + "/releases";
-        const string UpdateDownloadPrefix = "https://github.com/" + UpdateRepo + "/releases/download/";
+        // Procura nos dois repositórios (o primeiro é o principal): vale o release mais novo que tenha o instalador
+        static readonly string[] UpdateRepos = { "andrsodremiranda/Azul-Groove-Music", "andrsodremiranda/Azul-Groove-app" };
+        const string UpdateReleasesUrl = "https://github.com/andrsodremiranda/Azul-Groove-Music/releases";
         const string UpdateAssetPrefix = "AzulGrooveMusic-Setup";
 
         static readonly HttpClient updHttp = CreateUpdHttp(TimeSpan.FromSeconds(20));
@@ -33,7 +32,7 @@ namespace AzulGroove
         sealed class UpdateInfo
         {
             public Version Version;
-            public string Tag, AssetName, AssetUrl, Sha256, Notes;
+            public string Tag, AssetName, AssetUrl, Sha256, Notes, Repo;
         }
 
         static HttpClient CreateUpdHttp(TimeSpan timeout, bool binary = false)
@@ -55,9 +54,28 @@ namespace AzulGroove
 
         void SetUpdStatus(string text) { if (UpdStatusTxt != null) UpdStatusTxt.Text = T.Get(text); }
 
+        // Consulta todos os repositórios e fica com o release mais novo (preferindo o que tem instalador)
         async Task<UpdateInfo> UpdFetchLatestAsync()
         {
-            using (HttpResponseMessage r = await updHttp.GetAsync(UpdateApi))
+            UpdateInfo best = null; Exception last = null; int ok = 0;
+            foreach (string repo in UpdateRepos)
+            {
+                try
+                {
+                    UpdateInfo i = await UpdFetchRepoAsync(repo); ok++;
+                    if (i == null) continue;
+                    bool iHas = !string.IsNullOrEmpty(i.AssetUrl), bHas = best != null && !string.IsNullOrEmpty(best.AssetUrl);
+                    if (best == null || (iHas && !bHas) || (iHas == bHas && i.Version > best.Version)) best = i;
+                }
+                catch (Exception ex) { last = ex; AppLog.Write("Atualização", repo + ": " + ex.Message); }
+            }
+            if (best == null && ok == 0 && last != null) throw last;   // nenhum repositório respondeu: é erro de rede
+            return best;
+        }
+
+        async Task<UpdateInfo> UpdFetchRepoAsync(string repo)
+        {
+            using (HttpResponseMessage r = await updHttp.GetAsync("https://api.github.com/repos/" + repo + "/releases/latest"))
             {
                 if (r.StatusCode == HttpStatusCode.NotFound) return null;   // ainda não há nenhum release
                 r.EnsureSuccessStatusCode();
@@ -67,7 +85,7 @@ namespace AzulGroove
                     string tag = root.TryGetProperty("tag_name", out JsonElement t) ? t.GetString() : null;
                     Version v = UpdParse(tag);
                     if (v == null) return null;
-                    var info = new UpdateInfo { Version = v, Tag = tag };
+                    var info = new UpdateInfo { Version = v, Tag = tag, Repo = repo };
                     if (root.TryGetProperty("body", out JsonElement notes) && notes.ValueKind == JsonValueKind.String) info.Notes = notes.GetString();
                     if (root.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
                     {
@@ -112,21 +130,27 @@ namespace AzulGroove
                 Version current = UpdCurrent();
                 if (info == null || info.Version <= current)
                 {
+                    updPending = null; UpdShowPending();
                     SetUpdStatus("Você está na versão mais recente (" + current.ToString(3) + ").");
                     if (manual) Toast("Você já está na versão mais recente");
                     return;
                 }
-                if (string.IsNullOrEmpty(info.AssetUrl) || !info.AssetUrl.StartsWith(UpdateDownloadPrefix, StringComparison.OrdinalIgnoreCase))
+                if (string.IsNullOrEmpty(info.AssetUrl) || !info.AssetUrl.StartsWith("https://github.com/" + info.Repo + "/releases/download/", StringComparison.OrdinalIgnoreCase))
                 {
                     SetUpdStatus("Versão " + info.Version.ToString(3) + " encontrada, mas sem o instalador " + UpdateAssetPrefix + " nos Releases.");
+                    updPending = null; UpdShowPending();
                     if (manual) Toast("Versão nova encontrada, mas sem instalador nos Releases");
                     return;
                 }
                 SetUpdStatus("Nova versão disponível: " + info.Version.ToString(3) + " (você tem " + current.ToString(3) + ").");
-                if (!manual && prefs.AutoInstall && !string.IsNullOrEmpty(info.Sha256)) { await UpdSilentInstallAsync(info); return; }   // baixa e instala sozinho, sem perguntar
-                if (!manual && string.Equals(prefs.UpdateSkipped, info.Tag, StringComparison.OrdinalIgnoreCase)) return;   // você já disse "agora não" para esta
+                updPending = info; UpdShowPending();   // o botão "Atualizar agora" fica nas Configurações enquanto houver versão nova
+                // Instalação automática: só quando a música está parada; se não der (tocando, sem hash ou falhou), mostra a janela normal
+                if (!manual && prefs.AutoInstall && !string.IsNullOrEmpty(info.Sha256) && await UpdSilentInstallAsync(info)) return;
+                if (!manual && string.Equals(prefs.UpdateSkipped, info.Tag, StringComparison.OrdinalIgnoreCase)) { Toast("Versão " + info.Version.ToString(3) + " disponível: Configurações → Sobre"); return; }   // você já disse "agora não" para esta
 
-                await UpdPromptAsync(info, current);
+                if (!manual && updPromptedTag == info.Tag) return;   // a busca de 30 em 30 min não repete a janela para a mesma versão na mesma sessão
+                updPromptedTag = info.Tag;
+                await UpdOfferAsync(info, current);
             }
             catch (Exception ex)
             {
@@ -136,6 +160,39 @@ namespace AzulGroove
             finally { updBusy = false; }
         }
 
+        string updPromptedTag;
+        UpdateInfo updPending;   // versão nova achada na última busca (alimenta o botão "Atualizar agora" nas Configurações)
+
+        // Mostra a janela de atualização; se ela não abrir por algum erro, usa uma caixa simples para não ficar sem a opção
+        async Task UpdOfferAsync(UpdateInfo info, Version current)
+        {
+            try { await UpdPromptAsync(info, current); }
+            catch (Exception ex)
+            {
+                App.LogError("Janela de atualização", ex);
+                try
+                {
+                    var r = MessageBox.Show(this, "Há uma versão nova do Azul Groove Music: " + info.Version.ToString(3) + " (você tem " + current.ToString(3) + ").\n\nAbrir a página de downloads?",
+                        "Atualização disponível", MessageBoxButton.YesNo, MessageBoxImage.Information);
+                    if (r == MessageBoxResult.Yes) Process.Start(new ProcessStartInfo(UpdateReleasesUrl) { UseShellExecute = true });
+                }
+                catch (Exception ex2) { App.LogError("Aviso de atualização", ex2); }
+            }
+        }
+
+        void UpdShowPending()
+        {
+            if (PrefUpdateInstall == null) return;
+            PrefUpdateInstall.Visibility = updPending != null ? Visibility.Visible : Visibility.Collapsed;
+            if (updPending != null) PrefUpdateInstall.Content = T.Get("Atualizar para a {0}", updPending.Version.ToString(3));
+        }
+
+        async void PrefUpdateInstall_Click(object s, RoutedEventArgs e)
+        {
+            if (updPending == null || updBusy) return;
+            await UpdOfferAsync(updPending, UpdCurrent());
+        }
+
         // ---------- Página "Sobre" ----------
         void RefreshAboutView()
         {
@@ -143,6 +200,7 @@ namespace AzulGroove
             AboutVersionTxt.Text = T.Get("Versão {0}", v != null ? v.ToString(3) : "?");
             PrefUpdate.IsChecked = prefs.AutoUpdate;
             PrefAutoInstall.IsChecked = prefs.AutoInstall;
+            UpdShowPending();
         }
 
         void PrefAutoInstall_Click(object s, RoutedEventArgs e)

@@ -1,8 +1,8 @@
 # 🎵 Azul Groove Music
 
-Player de música e vídeo para Windows, feito em C# (WPF) com visual azul, **fila inteligente** que aprende com o seu uso e integração com o YouTube / YouTube Music.
+Player de música e vídeo para Windows, feito em C# (WPF) com visual azul, **fila inteligente** que aprende com o seu uso e **addons** de música no estilo do Stremio (o app não traz nenhuma fonte online embutida).
 
-> Versão atual: **1.0.8**
+> Versão atual: **1.0.9**
 
 ---
 
@@ -18,12 +18,15 @@ Player de música e vídeo para Windows, feito em C# (WPF) com visual azul, **fi
 - Playlists salvas, playlists automáticas (★) e exportação para `.m3u`
 - Modo leve e animações de fundo opcionais
 - **Letras sincronizadas** (`.lrc` ao lado da música), **favoritos ♥**, **mini player** (`Ctrl+M`), transição suave entre músicas e cor de destaque
-- Achar músicas duplicadas, importar/exportar playlists `.m3u` e resumo de uso (mais ouvidas, artistas, horários)
+- Achar músicas duplicadas e importar/exportar playlists `.m3u`
+- **Seus dados** (menu Agora): numa página só, em abas, o **Histórico** dos últimos 7 dias, o **Resumo de uso** (mais ouvidas, artistas, horários) e a **Retrospectiva** da semana, do mês e do ano, só neste computador (dá para desligar e apagar)
+- Menu em grupos: **Descobrir** (Início, Recomendados e a página do addon), **Biblioteca** (Músicas, Vídeos, Artistas, Álbuns, Playlists), **Agora** (Tocando agora, Fila, Seus dados) e **App** (Configurações, Sobre)
 - **Idiomas**: português, inglês e espanhol (Configurações → Idioma). Novas traduções são baixadas do GitHub sem precisar atualizar o app (veja `LEIAME-IDIOMAS.md`)
 
-**YouTube**
-- Sincroniza playlists do YouTube e do YouTube Music (links, um por linha)
-- Busca e baixa músicas direto pelo app (MP3 com capa e metadados)
+**Addons** (Configurações → Addons)
+- Instale fontes de música pelo link do GitHub do addon (`usuario/repositorio`) ou colando o JSON dele
+- Os resultados dos addons aparecem na busca; dá para ouvir na hora e baixar para a biblioteca
+- O app só confere o hash do programa e o roda em processo separado; veja `ADDONS.md` para criar o seu
 
 ## 🧠 Fila inteligente
 
@@ -38,14 +41,9 @@ A cada troca de música, o app completa a fila sozinho com base no que você ouv
 | Contexto | Prefere o mesmo artista/álbum da música que está tocando |
 | Variedade | Músicas nunca tocadas ou recém-adicionadas têm chance extra, com um pouco de sorteio |
 
-**Músicas novas do YouTube (opcional, ligado por padrão):** a fila inteligente também baixa sozinha músicas que você ainda não tem, usando o mix de recomendações do YouTube a partir das faixas que você mais ouve. As músicas novas:
-- ficam em `<pasta de downloads>\Audio\Automatico` (máximo de 60 arquivos);
-- entram como a próxima da fila e na playlist **★ Músicas automáticas**;
-- geram um aviso (dentro da janela, ou notificação do Windows se o app estiver em segundo plano).
-
 Dá para ligar/desligar a música automática em **Configurações** ou pelo botão na página **Playlists**.
 
-Na fila, passe o mouse numa música sugerida para ver **por que ela foi escolhida**. No botão direito de qualquer música dá para **não sugerir mais** a faixa ou o artista (e zerar os bloqueios em Configurações). O limite de músicas baixadas sozinhas (20 a 200) e a limpeza delas também ficam em Configurações.
+Na fila, passe o mouse numa música sugerida para ver **por que ela foi escolhida**. No botão direito de qualquer música dá para **não sugerir mais** a faixa ou o artista (e zerar os bloqueios em Configurações).
 
 ## ⌨️ Atalhos
 
@@ -78,7 +76,7 @@ Requisitos: Windows 10/11 64 bits. O .NET já vem incluso no app.
 
 Ao abrir, o app consulta os [Releases](https://github.com/andrsodremiranda/Azul-Groove-Music/releases) deste repositório. Se houver uma versão mais nova, ele oferece baixar e instalar.
 
-- Ele procura sempre o arquivo `AzulGrooveMusic-Setup*.exe` anexado ao release (por exemplo, `AzulGrooveMusic-Setup-1.0.8.exe`). Use a tag `v1.0.8` no release.
+- Ele procura sempre o arquivo `AzulGrooveMusic-Setup*.exe` anexado ao release (por exemplo, `AzulGrooveMusic-Setup-1.0.9.exe`). Use a tag `v1.0.9` no release.
 - Dá para desligar em **Sobre → Atualizações → Buscar atualizações ao abrir**, ou buscar manualmente pelo botão "Buscar atualizações agora" (menu lateral **Sobre**, que também mostra a versão, os componentes, os créditos e a licença de uso).
 - O download só é aceito se vier deste repositório, e o app confere o hash SHA-256 quando o GitHub o informa.
 
@@ -110,9 +108,10 @@ dotnet publish -c Release -r win-x64 --self-contained true -o publish
 | `MainWindow.Library.cs` | Biblioteca, varredura de arquivos e playlists |
 | `MainWindow.Collections.cs` | Coleções salvas e histórico |
 | `MainWindow.Extras.cs` | Contagem de reproduções e playlists automáticas |
-| `MainWindow.SmartQueue.cs` | **Fila inteligente** e download de músicas novas |
+| `MainWindow.SmartQueue.cs` | **Fila inteligente** (escolhe músicas da sua biblioteca) |
 | `MainWindow.Update.cs` | Verificação e instalação de atualizações (GitHub Releases) |
-| `MainWindow.YouTube.cs` / `YtSearch.cs` | Integração com YouTube (yt-dlp) e busca |
+| `Addons.cs` / `MainWindow.Addons.cs` | Sistema de addons: instalação pelo GitHub, execução e janela de gerenciamento |
+| `MainWindow.YtSearch.cs` / `MainWindow.Downloads.cs` | Busca nos addons, resultados online e pasta de downloads |
 | `MainWindow.Settings.cs` | Configurações do usuário |
 | `MainWindow.Tray.cs` | Bandeja do sistema e notificações |
 | `MainWindow.Animations.cs` | Animações |
@@ -128,7 +127,8 @@ O app não tem conta, login nem nuvem: curtidas, favoritas, histórico e dados d
 
 - Configurações, contagens de reprodução e aprendizado da fila: `%AppData%\AzulGroove`
 - Log de erros: `%AppData%\AzulGroove\logs\azulgroove.log`
-- Músicas baixadas do YouTube (padrão): `Música\Azul Groove YouTube`
+- Músicas baixadas pelos addons (padrão): `Música\Azul Groove`
+- Addons instalados: `%AppData%\AzulGroove\addons`
 
 ## 🙏 Créditos
 
@@ -137,12 +137,10 @@ O app não tem conta, login nem nuvem: curtidas, favoritas, histórico e dados d
 | [VLC / LibVLC](https://www.videolan.org/vlc/) e [LibVLCSharp](https://github.com/videolan/libvlcsharp) (VideoLAN) | Motor de áudio e vídeo |
 | [TagLibSharp](https://github.com/mono/taglib-sharp) | Leitura de tags e capas |
 | [NAudio](https://github.com/naudio/NAudio) | Áudio no Windows |
-| [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Downloads do YouTube |
-| [FFmpeg](https://ffmpeg.org/) | Conversão para MP3 |
 | [.NET e WPF](https://dotnet.microsoft.com/) (Microsoft) | Plataforma e interface |
 | Segoe MDL2 Assets (Microsoft) | Ícones |
 
-Cada componente segue a licença de seus autores. O Azul Groove Music não é afiliado ao YouTube, Google ou VideoLAN.
+Cada componente segue a licença de seus autores. O Azul Groove Music não é afiliado a VideoLAN nem a nenhum serviço de música; os addons são feitos por terceiros.
 
 ## 🧩 Tecnologias
 
@@ -150,11 +148,10 @@ Cada componente segue a licença de seus autores. O Azul Groove Music não é af
 - [LibVLCSharp](https://github.com/videolan/libvlcsharp) + VLC
 - [TagLibSharp](https://github.com/mono/taglib-sharp) (tags e capas)
 - [NAudio](https://github.com/naudio/NAudio)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) e [FFmpeg](https://ffmpeg.org/) (baixados pelo app na primeira vez que você usa o YouTube)
 
 ## ⚠️ Aviso
 
-Baixe apenas conteúdo que você tem direito de baixar e respeite os termos de uso do YouTube e as leis de direitos autorais do seu país. Este projeto não é afiliado ao YouTube, Google ou VideoLAN.
+Os addons são feitos por terceiros e rodam no seu computador: instale só de quem você confia. Baixe apenas conteúdo que você tem direito de baixar e respeite os termos de uso dos serviços e as leis de direitos autorais do seu país.
 
 ## 📄 Licença
 

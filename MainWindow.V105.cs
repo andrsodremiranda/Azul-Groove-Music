@@ -335,7 +335,7 @@ namespace AzulGroove
         // usados em estilos e modelos, então parte da interface nunca mudava de cor e, em outros casos, a troca dava erro.
         // Agora o app SUBSTITUI os recursos por pincéis novos, e todo o XAML usa DynamicResource: tudo muda junto, na hora.
         static readonly string[] AccentAlphas = { "1A", "1E", "22", "26", "2E", "33", "3A", "3D", "44", "55", "66" };
-        int appliedAccent;   // 0 = o azul que já vem no App.xaml (não precisa trocar nada na abertura)
+        string appliedKey = "a:0";   // "a:0" = o azul que já vem no App.xaml (não precisa trocar nada na abertura); "t:..." = tema de addon
 
         static T Frz<T>(T f) where T : Freezable { if (f.CanFreeze) f.Freeze(); return f; }
 
@@ -382,16 +382,52 @@ namespace AzulGroove
             return Frz(g);
         }
 
+        // Tema de addon em uso (null se não há, se o addon foi desligado/removido ou se o tema não existe mais)
+        ThemeSpec ActiveTheme(out Addon owner)
+        {
+            owner = null;
+            string k = prefs.Theme;
+            if (string.IsNullOrEmpty(k)) return null;
+            int i = k.IndexOf('/');
+            if (i <= 0) return null;
+            Addon a = AddonStore.Find(k.Substring(0, i));
+            if (a == null || !a.State.Enabled || !a.IsTheme) return null;
+            string tid = k.Substring(i + 1);
+            ThemeSpec t = a.Manifest.Temas?.FirstOrDefault(x => x != null && x.Id == tid);
+            if (t != null) owner = a;
+            return t;
+        }
+
+        string AccentName()
+        {
+            ThemeSpec t = ActiveTheme(out _);
+            return t != null ? t.Nome : T.Get(Accents[Math.Max(0, Math.Min(prefs.Accent, Accents.Length - 1))][0]);
+        }
+
         void ApplyAccent()
         {
             int index = Math.Max(0, Math.Min(prefs.Accent, Accents.Length - 1));
-            if (index == appliedAccent) return;
+            ThemeSpec th = ActiveTheme(out Addon owner);
+            string key = th != null ? "t:" + owner.Manifest.Id + "/" + th.Id + "@" + owner.Manifest.Versao : "a:" + index;
+            if (key == appliedKey) return;
             ResourceDictionary res = Application.Current.Resources;
             try
             {
-                string[] a = Accents[index];
-                Color c1 = (Color)ColorConverter.ConvertFromString(a[1]);
-                Color c2 = (Color)ColorConverter.ConvertFromString(a[2]);
+                Color c1, c2, bgc; double k = 1;
+                if (th != null)
+                {
+                    c1 = (Color)ColorConverter.ConvertFromString(th.Cor1);
+                    c2 = (Color)ColorConverter.ConvertFromString(th.Cor2);
+                    bgc = string.IsNullOrEmpty(th.Fundo) ? c1 : (Color)ColorConverter.ConvertFromString(th.Fundo);
+                    k = Math.Max(0.2, Math.Min(1.0, th.Escuro ?? 1.0));
+                }
+                else
+                {
+                    string[] a = Accents[index];
+                    c1 = (Color)ColorConverter.ConvertFromString(a[1]);
+                    c2 = (Color)ColorConverter.ConvertFromString(a[2]);
+                    bgc = c1;
+                }
                 res["AzureColor"] = c1; res["CyanColor"] = c2;
                 res["Azure"] = Frz(new SolidColorBrush(c1));
                 res["Cyan"] = Frz(new SolidColorBrush(c2));
@@ -403,26 +439,25 @@ namespace AzulGroove
                     res["Az" + h] = Frz(new SolidColorBrush(Color.FromArgb(al, c1.R, c1.G, c1.B)));
                     res["Cy" + h] = Frz(new SolidColorBrush(Color.FromArgb(al, c2.R, c2.G, c2.B)));
                 }
-                // fundo: degradê, luzes à deriva, menu lateral, barra do player e menus acompanham a cor
-                res["Abyss"] = Frz(new SolidColorBrush(Tone(c1, 0.14)));
+                // fundo: degradê, luzes à deriva, menu lateral, barra do player e menus acompanham a cor (o tom vem do "fundo" do tema; "escuro" escurece)
+                res["Abyss"] = Frz(new SolidColorBrush(Tone(bgc, 0.14 * k)));
                 var bg = new RadialGradientBrush { Center = new Point(0.78, 0), GradientOrigin = new Point(0.78, 0), RadiusX = 0.95, RadiusY = 0.95 };
-                bg.GradientStops.Add(new GradientStop(Tone(c1, 0.52), 0)); bg.GradientStops.Add(new GradientStop(Tone(c1, 0.31), 0.45)); bg.GradientStops.Add(new GradientStop(Tone(c1, 0.14), 1));
+                bg.GradientStops.Add(new GradientStop(Tone(bgc, 0.52 * k), 0)); bg.GradientStops.Add(new GradientStop(Tone(bgc, 0.31 * k), 0.45)); bg.GradientStops.Add(new GradientStop(Tone(bgc, 0.14 * k), 1));
                 res["BgGrad"] = Frz(bg);
-                res["Side99"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.19), 0x99)));
-                res["SideEA"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.19), 0xEA)));
-                res["PanelF2"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.29), 0xF2)));
-                res["PanelE6"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.29), 0xE6)));
-                res["PanelCC"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.31), 0xCC)));
-                res["PanelF0"] = Frz(new SolidColorBrush(WithAlpha(Tone(c1, 0.31), 0xF0)));
+                res["Side99"] = Frz(new SolidColorBrush(WithAlpha(Tone(bgc, 0.19 * k), 0x99)));
+                res["SideEA"] = Frz(new SolidColorBrush(WithAlpha(Tone(bgc, 0.19 * k), 0xEA)));
+                res["PanelF2"] = Frz(new SolidColorBrush(WithAlpha(Tone(bgc, 0.29 * k), 0xF2)));
+                res["PanelE6"] = Frz(new SolidColorBrush(WithAlpha(Tone(bgc, 0.29 * k), 0xE6)));
+                res["PanelCC"] = Frz(new SolidColorBrush(WithAlpha(Tone(bgc, 0.31 * k), 0xCC)));
+                res["PanelF0"] = Frz(new SolidColorBrush(WithAlpha(Tone(bgc, 0.31 * k), 0xF0)));
                 res["GlowA"] = GlowBrush(c1, 0xA0); res["GlowB"] = GlowBrush(c2, 0x80); res["GlowC"] = GlowBrush(c1, 0x70); res["GlowD"] = GlowBrush(c2, 0x60);
-                appliedAccent = index;
+                appliedKey = key;
             }
             catch (Exception ex) { App.LogError("Cor de destaque", ex); }
         }
 
         // ---------- Configurações novas ----------
         static readonly int[] FadeSteps = { 0, 2000, 4000, 6000 };
-        static readonly int[] AutoMaxSteps = { 20, 60, 100, 200, 500 };
         static string FadeText(int ms) => ms <= 0 ? T.Get("Desligada") : (ms / 1000) + " s";
 
         void RefreshV105Settings()
@@ -431,8 +466,7 @@ namespace AzulGroove
             if (PrefLangBtn != null) PrefLangBtn.Content = T.NameOf(T.Current);
             PrefLyrics.IsChecked = prefs.Lyrics;
             PrefFadeBtn.Content = FadeText(prefs.FadeMs);
-            PrefAccentBtn.Content = T.Get(Accents[Math.Max(0, Math.Min(prefs.Accent, Accents.Length - 1))][0]);
-            PrefAutoMaxBtn.Content = T.Get("{0} arquivos", prefs.SmartMaxFiles);
+            PrefAccentBtn.Content = AccentName();
         }
 
         void V105AfterReset()
@@ -457,21 +491,82 @@ namespace AzulGroove
             Toast("Transição suave: " + FadeText(prefs.FadeMs));
         }
 
-        void PrefAccent_Click(object s, RoutedEventArgs e)
-        {
-            prefs.Accent = (prefs.Accent + 1) % Accents.Length;
-            prefs.Save();
-            ApplyAccent();
-            RefreshV105Settings();
-            Toast(T.Get("Cor de destaque: {0}", T.Get(Accents[prefs.Accent][0])));
-        }
+        // Seletor: as cores do app e os temas dos addons "temas" instalados. Clicar aplica na hora.
+        void PrefAccent_Click(object s, RoutedEventArgs e) => OpenAccentPicker();
 
-        void PrefAutoMax_Click(object s, RoutedEventArgs e)
+        void OpenAccentPicker()
         {
-            int i = Array.IndexOf(AutoMaxSteps, prefs.SmartMaxFiles);
-            prefs.SmartMaxFiles = AutoMaxSteps[(i + 1) % AutoMaxSteps.Length];
-            prefs.Save();
-            RefreshV105Settings();
+            var mute = (Brush)FindResource("Mute");
+            var idle = (Brush)new BrushConverter().ConvertFromString("#2678AAFF");
+            var body = new StackPanel { Margin = new Thickness(30, 10, 30, 24) };
+            body.Children.Add(new TextBlock { Text = T.Get("Cor de destaque e temas"), FontSize = 22, FontWeight = FontWeights.SemiBold });
+            body.Children.Add(new TextBlock { Text = T.Get("Escolha uma cor do app ou um tema dos addons de temas instalados. A mudança vale na hora."), FontSize = 13, LineHeight = 20, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 4) });
+
+            var chips = new List<KeyValuePair<Border, string>>();
+            string Current()
+            {
+                ThemeSpec t = ActiveTheme(out Addon o);
+                return t != null ? o.Manifest.Id + "/" + t.Id : "#" + Math.Max(0, Math.Min(prefs.Accent, Accents.Length - 1));
+            }
+            void Mark()
+            {
+                string cur = Current();
+                foreach (var c in chips)
+                {
+                    if (c.Value == cur) c.Key.SetResourceReference(Border.BorderBrushProperty, "Cyan");
+                    else c.Key.BorderBrush = idle;
+                }
+            }
+            void AddChip(WrapPanel into, string name, Color c1, Color c2, string key, Action apply)
+            {
+                var sw = new Border { Height = 16, CornerRadius = new CornerRadius(8), Background = AccentGrad(c1, c2, new Point(0, 0), new Point(1, 0)), Margin = new Thickness(0, 0, 0, 8) };
+                var st = new StackPanel();
+                st.Children.Add(sw);
+                st.Children.Add(new TextBlock { Text = name, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
+                var chip = new Border { Width = 132, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(10, 10, 10, 9), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2), Background = (Brush)new BrushConverter().ConvertFromString("#14FFFFFF"), Cursor = System.Windows.Input.Cursors.Hand, Child = st, ToolTip = name };
+                chip.MouseLeftButtonUp += (a, b) =>
+                {
+                    try { apply(); prefs.Save(); ApplyAccent(); RefreshV105Settings(); Mark(); Toast(T.Get("Cor de destaque: {0}", name)); }
+                    catch (Exception ex) { App.LogError("Escolher tema", ex); }
+                };
+                chips.Add(new KeyValuePair<Border, string>(chip, key));
+                into.Children.Add(chip);
+            }
+            WrapPanel NewGroup(string title)
+            {
+                var head = new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 8) };
+                head.SetResourceReference(TextBlock.ForegroundProperty, "Cyan");
+                body.Children.Add(head);
+                var wp = new WrapPanel();
+                body.Children.Add(wp);
+                return wp;
+            }
+
+            WrapPanel basic = NewGroup(T.Get("Cores do app"));
+            for (int i = 0; i < Accents.Length; i++)
+            {
+                int idx = i;
+                AddChip(basic, T.Get(Accents[i][0]), (Color)ColorConverter.ConvertFromString(Accents[i][1]), (Color)ColorConverter.ConvertFromString(Accents[i][2]), "#" + i, () => { prefs.Theme = ""; prefs.Accent = idx; });
+            }
+            var themes = AddonStore.Themes();
+            foreach (var grp in themes.GroupBy(t => t.Addon.Manifest.Id))
+            {
+                WrapPanel wp = NewGroup(grp.First().Addon.Manifest.Nome);
+                foreach (var (ad, th) in grp)
+                {
+                    string key = ad.Manifest.Id + "/" + th.Id;
+                    try { AddChip(wp, th.Nome, (Color)ColorConverter.ConvertFromString(th.Cor1), (Color)ColorConverter.ConvertFromString(th.Cor2), key, () => { prefs.Theme = key; }); }
+                    catch (Exception ex) { AppLog.Write("Temas", "Tema ignorado (" + key + "): " + ex.Message); }
+                }
+            }
+            if (themes.Count == 0)
+                body.Children.Add(new TextBlock { Text = T.Get("Quer mais cores? Instale um addon de temas em Configurações → Addons."), FontSize = 12.5, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
+            Mark();
+
+            Button closeX;
+            Window win = NewBrandedWindow(640, new ScrollViewer { MaxHeight = 560, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body, Focusable = false }, out closeX);
+            win.Title = T.Get("Cor de destaque e temas") + " · Azul Groove Music";
+            win.ShowDialog();
         }
 
         // ---------- Remoção em lote da biblioteca (duplicadas e músicas automáticas) ----------
@@ -669,7 +764,8 @@ namespace AzulGroove
             return artist.Length > 0 ? artist + " – " + name : name;
         }
 
-        void Stats_Click(object s, RoutedEventArgs e)
+        // Conteúdo da aba "Resumo de uso" (página Seus dados)
+        FrameworkElement BuildStatsContent()
         {
             var music = lib.Where(i => !i.IsVideo && !i.IsStream).ToList();
             long totalPlays = 0; double secs = 0; int played = 0;
@@ -684,7 +780,8 @@ namespace AzulGroove
                 if (!string.IsNullOrWhiteSpace(it.Artist)) { string ar = it.Artist.Trim(); artists.TryGetValue(ar, out int n); artists[ar] = n + st.Count; }   // sem espaços sobrando: "THOM ARES " e "THOM ARES" são o mesmo artista
                 if (st.Hours != null && st.Hours.Length == 24) for (int h = 0; h < 24; h++) hours[h] += st.Hours[h];
             }
-            if (totalPlays == 0) { Toast("Ainda não há reproduções para mostrar"); return; }
+            if (totalPlays == 0)
+                return new TextBlock { Text = T.Get("Ainda não há reproduções para mostrar. Ouça algumas músicas e volte aqui."), FontSize = 13, Foreground = (Brush)FindResource("Mute"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
 
             var mute = (Brush)FindResource("Mute");
             var cyan = (Brush)FindResource("Cyan");
@@ -724,8 +821,7 @@ namespace AzulGroove
                 return box;
             }
 
-            var layout = new StackPanel { Margin = new Thickness(30, 4, 30, 6) };
-            layout.Children.Add(new TextBlock { Text = T.Get("Meu resumo de uso"), FontSize = 22, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 12) });
+            var layout = new StackPanel { Margin = new Thickness(0, 0, 0, 24), MaxWidth = 640, HorizontalAlignment = HorizontalAlignment.Left };
 
             int totalMin = (int)(secs / 60);
             string timeText = totalMin < 1 ? "< 1 min" : totalMin >= 60 ? (totalMin / 60) + " h " + (totalMin % 60).ToString("00") + " min" : totalMin + " min";
@@ -768,16 +864,7 @@ namespace AzulGroove
             layout.Children.Add(bars);
             layout.Children.Add(labels);
 
-            // Se a tela for baixa, a lista rola e o botão Fechar continua sempre visível
-            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = layout, MaxHeight = Math.Max(420, SystemParameters.WorkArea.Height - 190) };
-            var close = BrandedButton("Fechar", true, false); close.IsDefault = true; close.IsCancel = true;
-            close.HorizontalAlignment = HorizontalAlignment.Right; close.Margin = new Thickness(0, 14, 30, 24);
-            var outer = new StackPanel();
-            outer.Children.Add(scroll); outer.Children.Add(close);
-            Window dialog = NewBrandedWindow(500, outer, out Button dialogX);
-            dialog.Title = "Meu resumo de uso";
-            close.Click += (a, b) => dialog.Close();
-            dialog.ShowDialog();
+            return layout;
         }
 
         // ---------- Fila inteligente: não sugerir mais ----------

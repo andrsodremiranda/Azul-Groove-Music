@@ -37,7 +37,7 @@ if errorlevel 1 (echo Falha ao gerar o instalador & pause & exit /b 1)
 
 echo.
 echo Pronto!
-echo   Instalador leve : installer\AzulGrooveMusic-Leve-Setup-1.0.8.exe
+echo   Instalador leve : installer\AzulGrooveMusic-Leve-Setup-1.0.9.exe
 echo   (precisa do .NET 8 Desktop Runtime no PC; o instalador avisa se faltar)
 explorer installer
 pause

@@ -226,7 +226,7 @@ namespace AzulGroove
             Anim(TitleBar, OpacityProperty, 0, 1, 220);
             Anim(Bar, OpacityProperty, 0, 1, 220, 40);
             Anim(BarShift, TranslateTransform.YProperty, 40, 0, 280, 40);
-            var rs = new[] { NavHome, NavMusic, NavVideo, NavQueue, NavNow };
+            var rs = new[] { NavMusic, NavVideo, NavHome, NavNow, NavQueue };
             for (int i = 0; i < rs.Length; i++)
             {
                 var t = new TranslateTransform(); rs[i].RenderTransform = t;

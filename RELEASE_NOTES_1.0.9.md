@@ -1,0 +1,16 @@
+## Novidades da 1.0.9
+
+- Novo: addons podem ter opções (Configurações → Addons, botão Fontes na busca e Configurações → Fontes e sugestões de busca). O addon YouTube 1.3.0 usa isso para ligar uma ou várias fontes de busca (YouTube, YouTube Music, SoundCloud) e para as sugestões de pesquisa enquanto você digita
+- Novo: Retrospectiva em Configurações → Minha retrospectiva, como a do YouTube: escolha Semana, Mês ou Ano e veja a música e o artista mais ouvidos, tempo ouvindo, músicas e artistas diferentes, dias seguidos ouvindo, gráficos por dia, por hora e por dia da semana, comparação com o período anterior e o seu perfil de ouvinte; as setas ◀ ▶ mostram períodos anteriores
+- Melhoria: o menu lateral agora é dividido em grupos com título: Biblioteca (Músicas, Vídeos, Artistas, Álbuns, Playlists), Descobrir (Início, Recomendados, YouTube), Agora (Tocando agora, Fila, Histórico) e App (Configurações, Sobre)
+- Novo: botão Copiar resumo na Retrospectiva, para compartilhar o seu resumo em texto
+- Privacidade: a Retrospectiva guarda só neste computador, por dia, a música, o artista e a hora (sem conta e sem nuvem); dá para desligar e apagar a qualquer momento na própria janela. O histórico de 7 dias continua separado
+- A Retrospectiva começa a contar a partir desta versão, usando o que já estava no histórico dos últimos 7 dias
+- Correção: a fila inteligente não deixa mais a música acabar sem ter a próxima: faltando 30 s para o fim ela completa a fila, se a fila estiver vazia no fim ela escolhe na hora em vez de seguir a lista e parar, e quando a fila fica curta o download de música nova pode rodar a cada 45 s (antes, 5 min)
+- Experimental: Configurações → Tocar músicas novas sem baixar. A fila inteligente escolhe no YouTube músicas novas pelo seu gosto e toca direto da internet, sem salvar no computador (no lugar do download automático); o endereço do áudio já fica preparado, então a música começa na hora quando chega a vez. Elas aparecem na fila com o motivo, podem ser curtidas (♥) e entram no histórico e na Retrospectiva
+- Correção: ao abrir o app e achar versão nova, a janela com a opção de atualizar agora aparece de novo; em Configurações → Sobre há o botão Atualizar enquanto houver versão nova, e a busca olha os dois repositórios do GitHub
+- Correção: erro de compilação na fila inteligente
+- Novo: página **Seus dados** (menu Agora) com abas: Histórico, Resumo de uso e Retrospectiva juntos (saíram de Configurações). O menu agora é dividido em grupos: Descobrir, Biblioteca, Agora e App; a página do addon (ex.: YouTube) fica em Descobrir.
+- Novo: os addons podem trazer menus para o app (uma página no menu lateral para importar playlists e seções como Em alta agora e Vídeos recomendados em Início e Recomendados). Eles somem se você desligar o addon.
+- Mudança: o app não traz mais YouTube, yt-dlp nem nenhuma fonte online embutida. Saíram a página YouTube, os vídeos recomendados, o Em alta, a busca em SoundCloud/Bandcamp/Mixcloud, os links do Spotify e o download automático da fila inteligente. O que for online agora vem dos addons.
+- Novo: Addons (Configurações → Addons). Instale fontes de música pelo link do GitHub ou por JSON, no estilo do Stremio: elas aparecem na busca, tocam na hora e baixam para a biblioteca

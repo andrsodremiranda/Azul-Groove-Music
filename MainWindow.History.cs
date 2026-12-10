@@ -17,7 +17,7 @@ namespace AzulGroove
         public bool Local { get; set; }
         public string Title { get; set; }
         public string Artist { get; set; }
-        public string Source { get; set; }     // "yt", "sc", "bc", "mc", "sp", "web"
+        public string Source { get; set; }     // "ad:" + id do addon ("yt"/"sc" nas versões antigas)
         public string Id { get; set; }
         public string Cover { get; set; }
         public string Duration { get; set; }
@@ -37,7 +37,7 @@ namespace AzulGroove
         public string TimeText => new DateTime(E.Ticks, DateTimeKind.Utc).ToLocalTime().ToString("HH:mm");
         public Visibility HeaderVisibility => string.IsNullOrEmpty(DayHeader) ? Visibility.Collapsed : Visibility.Visible;
         public ImageSource Thumb => R?.Thumb;
-        public string ThumbGlyph => R == null ? "♪" : (R.IsYouTube || !string.IsNullOrEmpty(R.Cover) ? string.Empty : R.ThumbGlyph);
+        public string ThumbGlyph => R == null ? "♪" : R.ThumbGlyph;
     }
 
     // Histórico de reprodução: o que você ouviu e quando, inclusive as músicas da internet que só toca ("Ouvir"), sem baixar
@@ -75,12 +75,13 @@ namespace AzulGroove
             long now = DateTime.UtcNow.Ticks;
             history.RemoveAll(h => h.Key == e.Key && now - h.Ticks < TimeSpan.FromMinutes(2).Ticks);   // repetir a mesma faixa em seguida não enche a lista
             e.Ticks = now;
+            RecordRecap(e);   // a retrospectiva guarda só contagens por dia (semana, mês e ano)
             history.Insert(0, e);
             if (history.Count > HistoryMax) history.RemoveRange(HistoryMax, history.Count - HistoryMax);
             long cutoff = now - TimeSpan.FromDays(HistoryDays).Ticks;
             history.RemoveAll(h => h.Ticks < cutoff);
             SaveHistory();
-            if (page == 12) RefreshHistoryView();
+            if (page == 12 && dataTab == 0) RefreshHistoryView();
         }
 
         // Chamado quando uma faixa do computador passa de 30 s (junto com a contagem de reproduções)

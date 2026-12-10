@@ -64,24 +64,16 @@ namespace AzulGroove
         }
     }
 
-    // Sugestões enquanto você digita (como a busca do YouTube): buscas recentes, artistas e músicas da biblioteca e, se a busca no YouTube estiver ligada, sugestões do YouTube
+    // Sugestões enquanto você digita: buscas recentes, artistas e músicas da biblioteca (tudo local, nada é enviado pela internet)
     public partial class MainWindow
     {
         static readonly string SearchHistFile = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzulGroove", "search-history.json");
-        static readonly HttpClient sugHttp = CreateSugHttp();
         readonly List<string> searchHist = new List<string>();   // mais recente primeiro
         readonly ObservableCollection<SugItem> sugItems = new ObservableCollection<SugItem>();
         DispatcherTimer sugTimer;
         CancellationTokenSource sugCts;
         bool sugSuppress;
-        const int SugMax = 8, SugHistMax = 30;
-
-        static HttpClient CreateSugHttp()
-        {
-            var h = new HttpClient { Timeout = TimeSpan.FromSeconds(4) };
-            h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0");
-            return h;
-        }
+        const int SugMax = 9, SugHistMax = 30, SugLocalWithRemote = 4;
 
         void InitSuggest()
         {
@@ -187,47 +179,40 @@ namespace AzulGroove
             return res;
         }
 
-        async Task SuggestRunAsync()
+        Task SuggestRunAsync()
         {
             sugCts?.Cancel();
-            var cts = sugCts = new CancellationTokenSource();
+            sugCts = new CancellationTokenSource();
             string q = Search.Text.Trim();
-            List<SugItem> list = BuildLocalSuggestions(q);
-            SugShow(list);
-            if (q.Length < 2 || !prefs.YtSearch || IsLinkQuery(q)) return;   // sugestões online só com a busca no YouTube ligada (o texto digitado vai ao YouTube)
-            try
-            {
-                List<string> web = await FetchWebSuggestionsAsync(q, cts.Token);
-                if (cts.IsCancellationRequested || Search.Text.Trim() != q || !Search.IsKeyboardFocused) return;
-                var seen = new HashSet<string>(list.Select(s => SearchFold.Fold(s.Value)), StringComparer.Ordinal);
-                foreach (string w in web)
-                {
-                    if (list.Count >= SugMax) break;
-                    if (seen.Add(SearchFold.Fold(w))) list.Add(new SugItem { Text = w, Value = w, Glyph = "\uE721" });
-                }
-                SugShow(list);
-            }
-            catch (OperationCanceledException) { }
-            catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Search suggestions failed: " + ex.Message); }
+            List<SugItem> local = BuildLocalSuggestions(q);
+            SugShow(local);   // o que é local aparece na hora; as sugestões do addon entram quando chegam
+            if (q.Length >= 2 && !IsLinkQuery(q)) _ = SuggestRemoteAsync(q, local, sugCts.Token);
+            return Task.CompletedTask;
         }
 
-        static async Task<List<string>> FetchWebSuggestionsAsync(string q, CancellationToken ct)
+        // Sugestões estilo Google: vêm dos addons ligados que sabem "sugerir" (o app não conhece a origem)
+        async Task SuggestRemoteAsync(string q, List<SugItem> local, CancellationToken ct)
         {
-            var res = new List<string>();
-            string url = "https://suggestqueries.google.com/complete/search?client=firefox&ds=yt&hl=" + Uri.EscapeDataString(CultureInfo.CurrentUICulture.Name) + "&q=" + Uri.EscapeDataString(q);
-            using HttpResponseMessage resp = await sugHttp.GetAsync(url, ct);
-            if (!resp.IsSuccessStatusCode) return res;
-            byte[] bytes = await resp.Content.ReadAsByteArrayAsync(ct);
-            using JsonDocument doc = JsonDocument.Parse(Encoding.UTF8.GetString(bytes));
-            JsonElement root = doc.RootElement;
-            if (root.ValueKind == JsonValueKind.Array && root.GetArrayLength() > 1 && root[1].ValueKind == JsonValueKind.Array)
-                foreach (JsonElement e in root[1].EnumerateArray())
-                    if (e.ValueKind == JsonValueKind.String)
-                    {
-                        string s = e.GetString();
-                        if (!string.IsNullOrWhiteSpace(s)) res.Add(s.Trim());
-                    }
-            return res;
+            try
+            {
+                List<Addon> addons = AddonStore.Enabled("sugerir");
+                if (addons.Count == 0) return;
+                var found = new List<string>();
+                await Task.WhenAll(addons.Select(a => AddonRunner.SuggestAsync(a, q, t => { lock (found) found.Add(t); }, ct)));
+                if (ct.IsCancellationRequested || !string.Equals(Search.Text.Trim(), q, StringComparison.Ordinal)) return;   // já digitou outra coisa
+                var merged = local.Take(SugLocalWithRemote).ToList();
+                var seen = new HashSet<string>(merged.Select(s => SearchFold.Fold(s.Value)), StringComparer.Ordinal);
+                string[] snapshot;
+                lock (found) snapshot = found.ToArray();
+                foreach (string t in snapshot)
+                {
+                    if (merged.Count >= SugMax) break;
+                    if (seen.Add(SearchFold.Fold(t))) merged.Add(new SugItem { Text = t, Value = t, Glyph = "\uE721" });
+                }
+                SugShow(merged);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Addon suggestions: " + ex.Message); }
         }
 
         void SugPick(SugItem s)

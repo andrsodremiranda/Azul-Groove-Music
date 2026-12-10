@@ -324,12 +324,12 @@ namespace AzulGroove
             PlayerView.Visibility = pv ? Visibility.Visible : Visibility.Collapsed;
             QueueView.Visibility = p == 3 && !pv ? Visibility.Visible : Visibility.Collapsed;
             PlaylistView.Visibility = p == 5 && !pv ? Visibility.Visible : Visibility.Collapsed;
-            YtView.Visibility = p == 6 && !pv ? Visibility.Visible : Visibility.Collapsed;
             SettingsView.Visibility = p == 9 && !pv ? Visibility.Visible : Visibility.Collapsed;
             AboutView.Visibility = p == 10 && !pv ? Visibility.Visible : Visibility.Collapsed;
             RecsView.Visibility = p == 11 && !pv ? Visibility.Visible : Visibility.Collapsed;
             HistoryView.Visibility = p == 12 && !pv ? Visibility.Visible : Visibility.Collapsed;
             GroupView.Visibility = groups && !pv ? Visibility.Visible : Visibility.Collapsed;
+            ImportView.Visibility = p == 6 && !pv ? Visibility.Visible : Visibility.Collapsed;
             LibView.Visibility = pv || p == 3 || p == 5 || p == 6 || p == 9 || p == 10 || p == 11 || p == 12 || groups ? Visibility.Collapsed : Visibility.Visible;
             int navIndex = keepGroup && groupName != null ? (groupKind == 1 ? 7 : 8) : p;   // dentro de um artista/álbum, o menu continua nele
             navSet = true; radios[navIndex].IsChecked = true; navSet = false;
@@ -341,14 +341,14 @@ namespace AzulGroove
                 if (PlaylistList.SelectedItem == null && playlists.Count > 0) PlaylistList.SelectedIndex = 0;
                 else RefreshPlaylistTracks();
             }
-            else if (p == 6) { }
+            else if (p == 6) RefreshImportView();
             else if (p == 9) RefreshSettingsView();
             else if (p == 10) RefreshAboutView();
             else if (p == 11) RefreshRecsView();
-            else if (p == 12) RefreshHistoryView();
+            else if (p == 12) RefreshDataView();
             else if (groups) RefreshGroups();
             else if (!pv) Refresh();
-            HomeRecsUpdate();
+            AddonHomeUpdate();
             UpdateViz();
             if (pv) return; // a página do vídeo não é animada: evita falhas gráficas com a janela nativa
             if (p == 9) Anim(SettingsView, OpacityProperty, 0, 1, 260);
@@ -369,7 +369,7 @@ namespace AzulGroove
             else { searchTimer.Stop(); searchTimer.Start(); }
             YtSearchSchedule();
             SuggestSchedule();
-            HomeRecsUpdate();
+            AddonHomeUpdate();
         }
 
         void Card_Click(object s, RoutedEventArgs e) { if (((FrameworkElement)s).DataContext is Item it) Play(it); }
@@ -430,14 +430,14 @@ namespace AzulGroove
                 playlists.Clear();
                 var loaded = stored.Where(item => item != null && !string.IsNullOrWhiteSpace(item.Name))
                     .Select(entry => new SavedPlaylist { Name = entry.Name, Auto = entry.Auto, Files = entry.Files ?? new List<string>() }).ToList();
-                // As do usuário primeiro; as automáticas (pasta do YouTube) por último
+                // As do usuário primeiro; as automáticas (pasta de downloads) por último
                 foreach (var playlist in loaded.Where(p => !p.Auto)) playlists.Add(playlist);
                 foreach (var playlist in loaded.Where(p => p.Auto)) playlists.Add(playlist);
             }
             catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not load playlists: " + ex.Message); }
         }
 
-        // Ordem da lista: playlists do usuário, depois a pasta "Azul Groove YouTube", e por fim as automáticas ★
+        // Ordem da lista: playlists do usuário, depois a pasta de downloads, e por fim as automáticas ★
         static readonly string[] SmartOrder = { "fav", "top", "played", "recent", "forgotten", "never", "auto" };
 
         int PlaylistInsertIndex(SavedPlaylist playlist)
@@ -494,7 +494,7 @@ namespace AzulGroove
             if (queue.Count == 0) { Toast("Adicione faixas à fila antes de salvá-la"); return; }
             string name = PromptPlaylistName();
             if (string.IsNullOrWhiteSpace(name)) return;
-            var created = new SavedPlaylist { Name = name.Trim(), Files = queue.Select(item => item.FilePath).ToList() };
+            var created = new SavedPlaylist { Name = name.Trim(), Files = queue.Where(item => !item.IsStream).Select(item => item.FilePath).ToList() };
             AddPlaylistSorted(created);
             SavePlaylists();
             PlaylistList.SelectedItem = created;

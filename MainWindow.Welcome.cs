@@ -23,6 +23,26 @@ namespace AzulGroove
         {
             new ChangeEntry
             {
+                Version = "1.0.9",
+                Title = "Sua retrospectiva",
+                Items = new[]
+                {
+                    "Novo: Retrospectiva em Configurações → Minha retrospectiva, como a do YouTube: escolha Semana, Mês ou Ano e veja a música e o artista mais ouvidos, tempo ouvindo, músicas e artistas diferentes, dias seguidos ouvindo, gráficos por dia, por hora e por dia da semana, comparação com o período anterior e o seu perfil de ouvinte; as setas ◀ ▶ mostram períodos anteriores",
+                    "Melhoria: o menu lateral agora é dividido em grupos com título: Biblioteca (Músicas, Vídeos, Artistas, Álbuns, Playlists), Descobrir (Início, Recomendados, YouTube), Agora (Tocando agora, Fila, Histórico) e App (Configurações, Sobre)",
+                    "Novo: botão Copiar resumo na Retrospectiva, para compartilhar o seu resumo em texto",
+                    "Privacidade: a Retrospectiva guarda só neste computador, por dia, a música, o artista e a hora (sem conta e sem nuvem); dá para desligar e apagar a qualquer momento na própria janela. O histórico de 7 dias continua separado",
+                    "A Retrospectiva começa a contar a partir desta versão, usando o que já estava no histórico dos últimos 7 dias",
+                    "Correção: a fila inteligente não deixa mais a música acabar sem ter a próxima: faltando 30 s para o fim ela completa a fila, se a fila estiver vazia no fim ela escolhe na hora em vez de seguir a lista e parar, e quando a fila fica curta o download de música nova pode rodar a cada 45 s (antes, 5 min)",
+                    "Experimental: Configurações → Tocar músicas novas sem baixar. A fila inteligente escolhe no YouTube músicas novas pelo seu gosto e toca direto da internet, sem salvar no computador (no lugar do download automático); o endereço do áudio já fica preparado, então a música começa na hora quando chega a vez. Elas aparecem na fila com o motivo, podem ser curtidas (♥) e entram no histórico e na Retrospectiva",
+                    "Correção: ao abrir o app e achar versão nova, a janela com a opção de atualizar agora aparece de novo; Configurações → Sobre também mostra o botão Atualizar enquanto houver versão nova",
+                    "Novo: Addons (Configurações → Addons). Instale fontes de música pelo link do GitHub ou por JSON, no estilo do Stremio: elas aparecem na busca, tocam na hora e baixam para a biblioteca",
+                    "Novo: página Seus dados (menu Agora) com abas: Histórico, Resumo de uso e Retrospectiva juntos. O menu agora é dividido em grupos: Descobrir, Biblioteca, Agora e App; a página do addon (ex.: YouTube) fica em Descobrir",
+                    "Novo: os addons podem trazer menus para o app (uma página no menu lateral para importar playlists, e seções como Em alta agora e Vídeos recomendados em Início e Recomendados). Eles somem se você desligar o addon",
+                    "Mudança: o app não traz mais YouTube, yt-dlp nem nenhuma fonte online embutida. A página YouTube, os vídeos recomendados, o Em alta, a busca em SoundCloud/Bandcamp/Mixcloud, os links do Spotify e o download automático da fila inteligente saíram; o que for online agora vem dos addons (a fila inteligente continua escolhendo músicas da sua biblioteca). A pasta de downloads e as curtidas continuam"
+                }
+            },
+            new ChangeEntry
+            {
                 Version = "1.0.8",
                 Title = "Mais fontes, curtidas e histórico",
                 Items = new[]
@@ -42,7 +62,9 @@ namespace AzulGroove
                     "Novo: as recomendações do YouTube passam a buscar primeiro os artistas das músicas curtidas",
                     "Novo: fileira ♥ Suas curtidas na aba Recomendados, com as músicas da internet que você curtiu, prontas para Ouvir ou Baixar",
                     "Ao baixar uma música curtida, ela entra sozinha nas ♥ Favoritas do computador",
-                    "Novo: aba Histórico no menu lateral, com tudo o que você ouviu e a hora, agrupado por dia (Hoje, Ontem...), inclusive as músicas da internet que você só ouve sem baixar; dá para curtir e tocar de novo pela lista e limpar quando quiser"
+                    "Novo: aba Histórico no menu lateral, com tudo o que você ouviu e a hora, agrupado por dia (Hoje, Ontem...), inclusive as músicas da internet que você só ouve sem baixar; dá para curtir e tocar de novo pela lista e limpar quando quiser",
+                    "O histórico agora guarda só os últimos 7 dias",
+                    "Privacidade: o app não tem conta nem nuvem; curtidas, favoritas, histórico e dados de uso ficam só neste computador"
                 }
             },
             new ChangeEntry
@@ -274,7 +296,7 @@ namespace AzulGroove
             {
                 body.Children.Add(WelcomeSection("Primeiros passos"));
                 body.Children.Add(WelcomeTip("\uE8D6", "Adicione suas músicas", "Clique em “Abrir arquivo(s)” ou arraste arquivos e pastas para dentro da janela."));
-                body.Children.Add(WelcomeTip("\uE721", "Pesquise rápido", "Ctrl+F vai direto para a busca. Em Configurações dá para buscar também no YouTube."));
+                body.Children.Add(WelcomeTip("\uE721", "Pesquise rápido", "Ctrl+F vai direto para a busca. Com addons instalados (Configurações → Addons), a busca também mostra músicas deles."));
                 body.Children.Add(WelcomeTip("\uE8FD", "Fila inteligente", "O app aprende o que você ouve e completa a fila sozinho."));
                 body.Children.Add(WelcomeTip("\uE713", "Do seu jeito", "Em Configurações: cor de destaque, Modo leve para PC fraco e atualizações automáticas."));
             }

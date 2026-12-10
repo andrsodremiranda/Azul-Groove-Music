@@ -9,7 +9,7 @@ using System.Windows;
 
 namespace AzulGroove
 {
-    // Curtida de música da internet (YouTube, SoundCloud, Spotify...): guarda o suficiente para listar e tocar de novo
+    // Curtida de música da internet (vinda de um addon): guarda o suficiente para listar e tocar de novo
     sealed class OnlineLike
     {
         public string Url { get; set; }
@@ -23,7 +23,7 @@ namespace AzulGroove
     }
 
     // Curtidas (♥): valem para músicas do computador (favoritas) e para músicas da internet (busca, recomendados, "Ouvir").
-    // Elas entram na fila inteligente (artista e faixa ganham nota), no download automático (a semente) e nas recomendações do YouTube.
+    // Elas entram na fila inteligente (artista e faixa ganham nota), e nas recomendações.
     public partial class MainWindow
     {
         static readonly string LikesFile = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzulGroove", "likes-online.json");
@@ -57,8 +57,8 @@ namespace AzulGroove
             _ = System.Threading.Tasks.Task.Run(() => WriteAtomic(LikesFile, json));
         }
 
-        // Faixa que não é arquivo do computador (stream http ou busca do Spotify "ytsearch1:")
-        static bool IsOnlineItem(Item it) => it != null && (it.IsStream || (it.FilePath ?? string.Empty).StartsWith("ytsearch", StringComparison.OrdinalIgnoreCase));
+        // Faixa que não é arquivo do computador (stream http)
+        static bool IsOnlineItem(Item it) => it != null && it.IsStream;
 
         bool IsLikedItem(Item it) => it != null && (IsOnlineItem(it) ? onlineLikes.ContainsKey(it.FilePath) : favs.Contains(it.FilePath));
 
@@ -87,7 +87,7 @@ namespace AzulGroove
             return d;
         }
 
-        // ---------- Curtir pela lista (busca, recomendados, em alta, curtidas) ----------
+        // ---------- Curtir pela lista (busca, recomendados, curtidas) ----------
         void YtResultLike_Click(object s, RoutedEventArgs e)
         {
             var r = (s as FrameworkElement)?.DataContext as YtResult;
@@ -132,19 +132,15 @@ namespace AzulGroove
             RaiseLikeEverywhere(l.Url);
             UpdateFavBtn();
             RefreshLikedCards();
-            HomeRecsStale();   // as recomendações do YouTube passam a considerar o artista na próxima atualização
             Toast(on ? "♥ Curtida: o app vai recomendar e tocar mais coisas assim" : "Curtida removida");
         }
 
         void RaiseLikeEverywhere(string url)
         {
-            foreach (var list in new IEnumerable<YtResult>[] { ytResults, homeRecs, trendRecs, likedCards })
+            foreach (var list in new IEnumerable<YtResult>[] { ytResults, likedCards })
                 foreach (YtResult r in list.ToList())
                     if (r.Url == url) r.RaiseLike();
         }
-
-        // Faz a próxima visita à aba Recomendados buscar de novo (sem esperar as 6 horas) depois de uma curtida nova
-        void HomeRecsStale() { homeRecTicks = 0; homeRecTryTicks = 0; }
 
         // Fileira "♥ Suas curtidas" na aba Recomendados (só aparece se houver curtidas da internet)
         void RefreshLikedCards()
@@ -159,13 +155,6 @@ namespace AzulGroove
                     likedCards.Add(new YtResult { Id = l.Id, Title = l.Title, Channel = l.Artist ?? string.Empty, Duration = l.Duration ?? string.Empty, Source = string.IsNullOrEmpty(l.Source) ? "yt" : l.Source, Url = l.Url, Cover = l.Cover });
             }
             LikedPanel.Visibility = likedCards.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        }
-
-        // Uma das suas músicas favoritas como ponto de partida do download automático (a "semente")
-        Item PickLikedSeed()
-        {
-            var cands = lib.Where(i => !i.IsVideo && !i.IsStream && favs.Contains(i.FilePath) && !(smart.Skips.TryGetValue(i.FilePath, out int sk) && sk > 0)).ToList();
-            return cands.Count == 0 ? null : cands[smartRnd.Next(cands.Count)];
         }
 
         // Soma o peso das curtidas na afinidade por artista da fila inteligente (só artistas que existem na biblioteca)

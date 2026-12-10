@@ -23,25 +23,15 @@ namespace AzulGroove
         public bool LightMode { get; set; } = false;       // modo leve: sem animações de fundo e visualizador mais simples
         public bool GlobalMediaKeys { get; set; } = true;  // teclas de mídia do teclado funcionam mesmo com o app em segundo plano
         public bool LevelVolume { get; set; } = false;     // nivela o volume entre músicas (filtro do VLC; vale após reiniciar)
-        public bool HomeRecsCollapsed { get; set; }         // fileira recolhida pelo botão Ocultar
-        public bool HomeRecs { get; set; } = true;         // fileira de vídeos recomendados do YouTube no Início (usa a internet; só mostra depois que o YouTube foi preparado)
-        public bool YtSearch { get; set; } = false;        // mostrar resultados do YouTube ao buscar (opcional: usa a internet)
-        public bool ScSearch { get; set; } = false;        // mostrar resultados do SoundCloud ao buscar (opcional: usa a internet)
-        public bool BcSearch { get; set; } = false;        // mostrar resultados do Bandcamp ao buscar (opcional: usa a internet)
-        public bool McSearch { get; set; } = false;        // mostrar resultados do Mixcloud ao buscar (opcional: usa a internet)
         public bool SmartQueue { get; set; } = true;       // fila inteligente: a cada troca de música a fila se completa sozinha pelo seu gosto
         public int SmartAhead { get; set; } = 2;           // quantas músicas à frente a fila inteligente mantém
-        public bool SmartDownload { get; set; } = true;    // a fila inteligente também baixa músicas novas do YouTube pelo seu gosto (usa a internet)
         public bool AutoInstall { get; set; } = true;      // quando acha versão nova, baixa e instala sozinho em modo silencioso e reinicia o app
         public bool AutoUpdate { get; set; } = true;       // ao abrir o app, procura versão nova nos Releases do GitHub
         public string UpdateSkipped { get; set; } = "";    // versão para a qual você respondeu "Não" (não pergunta de novo sozinho)
         public int FadeMs { get; set; } = 0;               // transição suave entre músicas (0 = desligada)
         public bool Lyrics { get; set; } = true;           // letras sincronizadas (.lrc) na página Tocando agora
-        public bool SmartBatch { get; set; } = false;      // baixa um lote grande de músicas novas de hora em hora (fila inteligente)
-        public int SmartBatchCount { get; set; } = 25;     // quantas músicas por lote
-        public long SmartBatchLast { get; set; } = 0;      // quando o último lote rodou (ticks UTC)
-        public int SmartMaxFiles { get; set; } = 60;       // limite de músicas baixadas sozinhas pela fila inteligente
         public int Accent { get; set; } = 0;               // cor de destaque (índice em Accents)
+        public string Theme { get; set; } = "";            // tema de um addon em uso ("idDoAddon/idDoTema"; vazio = vale a cor de destaque)
         public bool AutoTuned { get; set; } = false;       // a primeira abertura já ajustou o app ao seu PC (modo leve em PC fraco)
         public string LastSeenVersion { get; set; } = "";  // última versão cuja tela de boas-vindas/novidades já foi mostrada
         public string Language { get; set; } = "";         // idioma da interface ("" = automático pelo Windows; pt, en, es...)
@@ -50,7 +40,8 @@ namespace AzulGroove
         public System.Collections.Generic.List<string> TasteArtists { get; set; } = new System.Collections.Generic.List<string>();   // artistas favoritos
         public System.Collections.Generic.List<string> TasteLangs { get; set; } = new System.Collections.Generic.List<string>();     // idiomas das músicas
         public int TasteDiscovery { get; set; } = 1;       // 0 = só conhecidas, 1 = equilibrado, 2 = descobrir
-        public bool AutoQueueNew { get; set; } = true;     // músicas novas (download do YouTube / pasta da biblioteca) entram sozinhas na fila
+        public bool RecapEnabled { get; set; } = true;     // retrospectiva: guarda por dia só contagens (música, artista, hora), só neste computador
+        public bool AutoQueueNew { get; set; } = true;     // músicas novas (download de um addon / pasta da biblioteca) entram sozinhas na fila
 
         static readonly string PrefsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzulGroove", "prefs.json");
 
@@ -153,17 +144,9 @@ namespace AzulGroove
             PrefResume.IsChecked = prefs.ResumePlayback;
             PrefAutoQueue.IsChecked = prefs.AutoQueueNew;
             PrefSmart.IsChecked = prefs.SmartQueue;
-            PrefSmartDl.IsChecked = prefs.SmartDownload;
-            PrefSmartBatch.IsChecked = prefs.SmartBatch;
-            PrefSmartBatchBtn.Content = T.Get("Músicas por lote: {0}", prefs.SmartBatchCount);
             PrefSmartAheadBtn.Content = T.Get("Músicas à frente: {0}", prefs.SmartAhead);
             PrefTray.IsChecked = prefs.MinimizeToTray;
-            PrefYtSearch.IsChecked = prefs.YtSearch;
-            PrefScSearch.IsChecked = prefs.ScSearch;
-            PrefBcSearch.IsChecked = prefs.BcSearch;
-            PrefMcSearch.IsChecked = prefs.McSearch;
-            PrefHomeRecs.IsChecked = prefs.HomeRecs;
-            PrefYtFolderTxt.Text = T.Get("Downloads do YouTube: {0}", ytFolder);
+            PrefYtFolderTxt.Text = T.Get("Pasta dos downloads: {0}", ytFolder);
             PrefStartup.IsChecked = GetAutoStart();
             RefreshV105Settings();
         }
@@ -302,42 +285,10 @@ namespace AzulGroove
             Toast("Temporizador: música pausada");
         }
 
-        void PrefYtSearch_Click(object s, RoutedEventArgs e)
-        {
-            prefs.YtSearch = ((CheckBox)s).IsChecked == true;
-            prefs.Save();
-            ytSearchLast = null;   // refaz a busca atual com as fontes novas
-            YtSearchSchedule();
-        }
-
-        void PrefScSearch_Click(object s, RoutedEventArgs e)
-        {
-            prefs.ScSearch = ((CheckBox)s).IsChecked == true;
-            prefs.Save();
-            ytSearchLast = null;
-            YtSearchSchedule();
-        }
-
-        void PrefBcSearch_Click(object s, RoutedEventArgs e)
-        {
-            prefs.BcSearch = ((CheckBox)s).IsChecked == true;
-            prefs.Save();
-            ytSearchLast = null;
-            YtSearchSchedule();
-        }
-
-        void PrefMcSearch_Click(object s, RoutedEventArgs e)
-        {
-            prefs.McSearch = ((CheckBox)s).IsChecked == true;
-            prefs.Save();
-            ytSearchLast = null;
-            YtSearchSchedule();
-        }
-
         void PrefYtFolder_Click(object s, RoutedEventArgs e)
         {
-            YtFolder_Click(s, e);
-            PrefYtFolderTxt.Text = T.Get("Downloads do YouTube: {0}", ytFolder);
+            PickDownloadsFolder();
+            PrefYtFolderTxt.Text = T.Get("Pasta dos downloads: {0}", ytFolder);
         }
 
         void PrefStartup_Click(object s, RoutedEventArgs e)
@@ -360,7 +311,7 @@ namespace AzulGroove
 
         void PrefReset_Click(object s, RoutedEventArgs e)
         {
-            prefs.Animations = true; prefs.MinimizeToTray = true; prefs.ResumePlayback = true; prefs.YtSearch = false; prefs.ScSearch = false; prefs.BcSearch = false; prefs.McSearch = false; prefs.HomeRecs = true; prefs.GlobalMediaKeys = true; prefs.LevelVolume = false; prefs.LightMode = false; prefs.AutoQueueNew = true; prefs.SmartQueue = true; prefs.SmartAhead = 2; prefs.SmartDownload = true; prefs.AutoUpdate = true; prefs.AutoInstall = true; prefs.UpdateSkipped = ""; prefs.FadeMs = 0; prefs.Lyrics = true; prefs.SmartMaxFiles = 60; prefs.SmartBatch = false; prefs.SmartBatchCount = 25; prefs.Accent = 0;
+            prefs.Animations = true; prefs.MinimizeToTray = true; prefs.ResumePlayback = true; prefs.GlobalMediaKeys = true; prefs.LevelVolume = false; prefs.LightMode = false; prefs.AutoQueueNew = true; prefs.SmartQueue = true; prefs.SmartAhead = 2; prefs.AutoUpdate = true; prefs.AutoInstall = true; prefs.UpdateSkipped = ""; prefs.FadeMs = 0; prefs.Lyrics = true; prefs.Accent = 0; prefs.Theme = "";
             prefs.Save();
             SetAutoStart(false);
             RefreshSettingsView();

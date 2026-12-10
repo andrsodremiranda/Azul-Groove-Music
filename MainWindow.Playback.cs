@@ -19,6 +19,7 @@ namespace AzulGroove
         {
             if (_mp == null) { pendingItem = it; NowTitle.Text = T.Get("Carregando…"); return; }
             ClearYtPlayingMark();
+            if (it.IsStream) { _ = PlayQueuedStreamAsync(it); return; }   // faixa da internet que a fila inteligente colocou (modo sem baixar)
             if (!File.Exists(it.FilePath))
             {
                 lib.Remove(it); recent.Remove(it); while (queue.Remove(it)) { }
@@ -49,6 +50,7 @@ namespace AzulGroove
             }
             countItem = it.IsVideo ? null : it;   // conta como reprodução quando passar de 30 s
             histArmed = null;
+            Interlocked.Exchange(ref smartEndFlag, 0);
             StartMedia(it.FilePath);
             if (!it.IsVideo) PromoteRecent(it);
             UI(SmartQueueFill);   // completa a fila pelo seu gosto a cada troca de música
@@ -166,6 +168,7 @@ namespace AzulGroove
         {
             if (lib.Count == 0) return;
             if (auto && repeat == 2 && cur != null) { Play(cur); return; }
+            if (d > 0 && queue.Count == 0 && prefs.SmartQueue) SmartQueueFill();   // fila vazia: a inteligente escolhe agora, em vez de seguir a lista e parar no fim
             if (d > 0 && queue.Count > 0) { Play(queue[0]); return; }
             if (shuffle)
             {

@@ -68,8 +68,8 @@ namespace AzulGroove
             plays = count;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Subtitle)));
         }
-        // Faixa tocada direto da internet (YouTube): o FilePath é o endereço do vídeo
-        public string ArtUrl { get; set; }   // capa da faixa tocada da internet (miniatura do vídeo no YouTube)
+        // Faixa tocada direto da internet (vinda de um addon): o FilePath é o endereço da faixa
+        public string ArtUrl { get; set; }   // capa da faixa tocada da internet (capa entregue pelo addon)
         public bool IsStream => FilePath != null && FilePath.StartsWith("http", StringComparison.OrdinalIgnoreCase);
         public bool IsVideo { get; }
         public string Kind => IsVideo ? "Vídeo" : "Música";
@@ -184,7 +184,7 @@ namespace AzulGroove
 
         static readonly System.Net.Http.HttpClient artHttp = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(8) };
 
-        // Capa do vídeo do YouTube: baixada e decodificada fora da tela (SetMiniArt chama o Art por uma thread de fundo) e já congelada
+        // Capa da faixa da internet: baixada e decodificada fora da tela (SetMiniArt chama o Art por uma thread de fundo) e já congelada
         Brush LoadRemoteArt()
         {
             if (string.IsNullOrEmpty(ArtUrl)) return null;
@@ -201,7 +201,7 @@ namespace AzulGroove
                     image.StreamSource = stream;
                     image.EndInit();
                     image.Freeze();
-                    // a imagem do YouTube vem em 4:3 com faixas pretas em cima e embaixo: o recorte tira as faixas
+                    // algumas capas vêm em 4:3 com faixas pretas em cima e embaixo: o recorte tira as faixas
                     var brush = new ImageBrush(image) { Stretch = Stretch.UniformToFill, Viewbox = new Rect(0, 0.125, 1, 0.75), ViewboxUnits = BrushMappingMode.RelativeToBoundingBox };
                     brush.Freeze();
                     return brush;
@@ -259,7 +259,7 @@ namespace AzulGroove
     sealed class SavedPlaylist
     {
         public string Name { get; set; }
-        public bool Auto { get; set; }   // playlist mantida sozinha pelo app (pasta Azul Groove YouTube)
+        public bool Auto { get; set; }   // playlist mantida sozinha pelo app (pasta de downloads)
         public string Smart { get; set; }   // "top" ou "recent": playlists automáticas calculadas na hora (não são salvas)
         public List<string> Files { get; set; } = new List<string>();
     }
@@ -396,7 +396,6 @@ namespace AzulGroove
             finally { StartupBoost.End(); }   // abertura pronta: prioridade e memória reservada voltam ao normal
             if (prefs.AutoUpdate) _ = UpdateAutoCheckAsync();   // procura versão nova nos Releases do GitHub
             if (prefs.AutoUpdate) _ = RefreshLanguagesAsync();   // baixa traduções novas do GitHub (idiomas.zip)
-            _ = SmartBatchLoopAsync();   // lote de músicas novas de hora em hora (se ligado em Configurações)
             _ = ShowWelcomeIfNeededAsync();   // boas-vindas (primeira vez) ou novidades (depois de atualizar)
         }
 
@@ -437,7 +436,7 @@ namespace AzulGroove
                 bars[i] = new Rectangle { Width = 9, Height = 6, RadiusX = 4.5, RadiusY = 4.5, Margin = new Thickness(3, 0, 3, 0), VerticalAlignment = VerticalAlignment.Bottom }; bars[i].SetResourceReference(System.Windows.Shapes.Shape.FillProperty, "GradV");
                 Bars.Children.Add(bars[i]);
             }
-            radios = new[] { NavHome, NavMusic, NavVideo, NavQueue, NavNow, NavPlaylists, NavYouTube, NavArtists, NavAlbums, NavSettings, NavAbout, NavRecs, NavHistory };
+            radios = new[] { NavHome, NavMusic, NavVideo, NavQueue, NavNow, NavPlaylists, NavImport, NavArtists, NavAlbums, NavSettings, NavAbout, NavRecs, NavHistory };
             timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
             timer.Tick += Tick; // só liga enquanto toca (SyncTimer)
             Cards.ItemsSource = cardRows;
@@ -449,10 +448,9 @@ namespace AzulGroove
             ApplyPlaybackOptions();
             UpdateVolIcon();
             Deactivated += (a, b) => ClosePops();
-            InitYouTube();
+            InitDownloads();
             InitYtSearch();
-            InitHomeRecs();
-            InitTrending();
+            RefreshAddonMenus();   // menus que os addons instalados trazem (importar, catálogos)
             InitLikes();
             InitHistory();
             RemoveOldAccountFiles();
@@ -811,7 +809,7 @@ namespace AzulGroove
                     Repeat = repeat,
                     CurrentFile = cur?.FilePath,
                     PositionMs = 0,
-                    Queue = queue.Select(item => item.FilePath).ToList()
+                    Queue = queue.Where(item => !item.IsStream).Select(item => item.FilePath).ToList()
                 };
                 string key = JsonSerializer.Serialize(current);
                 bool changed = key != lastSettingsKey;
@@ -888,7 +886,6 @@ namespace AzulGroove
         }
         void Lib_Scroll(object s, ScrollChangedEventArgs e)
         {
-            HomeRecsOnScroll(e);
             if (shown.Count < allShown.Count && e.VerticalOffset + e.ViewportHeight > e.ExtentHeight - 500)
             {
                 animIdx = 0;
@@ -1002,9 +999,8 @@ namespace AzulGroove
             try { mini?.Close(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not close mini player: " + ex.Message); }
             settingsTimer?.Stop();
             StopFolderWatching();
-            try { ytDlCts.Cancel(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not stop YouTube downloads: " + ex.Message); }
-            try { ytCts?.Cancel(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not stop YouTube sync: " + ex.Message); }
-            SaveYtSettings();
+            try { ytDlCts.Cancel(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not stop addon downloads: " + ex.Message); }
+            SaveDownloadSettings();
             SaveSettings(true);
             if (trayIcon != null) { trayIcon.Visible = false; trayIcon.ContextMenuStrip?.Dispose(); trayIcon.Dispose(); }
             UnregisterMediaKeys();
@@ -1017,7 +1013,7 @@ namespace AzulGroove
                 timer?.Stop();
                 VizOn(false);
                 System.Threading.Interlocked.Increment(ref playSeq);
-                // Encerrar o VLC pode demorar (e esperava a faixa do YouTube terminar de abrir): vai para segundo plano, com no máximo 1,5 s de espera
+                // Encerrar o VLC pode demorar (e esperava a faixa da internet terminar de abrir): vai para segundo plano, com no máximo 1,5 s de espera
                 var mpClose = _mp; var libClose = _lib;
                 var shut = new System.Threading.Thread(() =>
                 {
