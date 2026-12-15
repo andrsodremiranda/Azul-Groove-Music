@@ -103,7 +103,7 @@ namespace AzulGroove
         public string Versao { get; set; }
         public string Autor { get; set; }
         public string Descricao { get; set; }
-        public string Tipo { get; set; }                        // "programa", "json", "temas", "idiomas", "fila" ou "loja"
+        public string Tipo { get; set; }                        // "programa", "json", "temas", "idiomas" ou "fila"
         public string Executavel { get; set; }                  // programa: nome do .exe anexado ao release
         public string[] Argumentos { get; set; } = Array.Empty<string>();
         public string[] Acoes { get; set; } = Array.Empty<string>();   // buscar, resolver, baixar, preparar
@@ -118,7 +118,6 @@ namespace AzulGroove
         public PlatformSpec[] Plataformas { get; set; } = Array.Empty<PlatformSpec>();    // nomes/siglas por endereço, quando o addon entrega faixas de mais de uma plataforma (programa)
         public ThemeSpec[] Temas { get; set; } = Array.Empty<ThemeSpec>();                // temas de cores (tipo "temas")
         public LanguageSpec[] Idiomas { get; set; } = Array.Empty<LanguageSpec>();        // idiomas da interface (tipo "idiomas")
-        public StoreSpec Loja { get; set; }                                                // lista de addons para instalar (tipo "loja")
     }
 
     sealed class AddonState
@@ -145,7 +144,6 @@ namespace AzulGroove
         public bool IsTheme => string.Equals(Manifest.Tipo, "temas", StringComparison.OrdinalIgnoreCase);
         public bool IsLanguage => string.Equals(Manifest.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
         public bool IsQueue => string.Equals(Manifest.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
-        public bool IsStore => string.Equals(Manifest.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
         public bool HasCatalogs => IsProgram && Has("catalogo") && Manifest.Catalogos != null && Manifest.Catalogos.Length > 0;
         public bool CanImport => IsProgram && Has("importar") && Manifest.Importar != null;
         public bool HasOptions => (IsProgram || IsQueue) && Manifest.Opcoes != null && Manifest.Opcoes.Length > 0;
@@ -216,7 +214,7 @@ namespace AzulGroove
 
         public bool Has(string acao)
         {
-            if (IsTheme || IsLanguage || IsQueue || IsStore) return false;   // tema só muda cores, idioma só traduz textos, fila só traz opções e loja só lista addons: não buscam, não resolvem, não baixam
+            if (IsTheme || IsLanguage || IsQueue) return false;   // tema só muda cores, idioma só traduz textos e fila só traz opções: não buscam, não resolvem, não baixam
             if (!IsProgram) return acao == "buscar" ? Manifest.Buscar != null : acao == "resolver" || acao == "baixar";
             return Manifest.Acoes != null && Manifest.Acoes.Any(a => string.Equals(a, acao, StringComparison.OrdinalIgnoreCase));
         }
@@ -309,9 +307,6 @@ namespace AzulGroove
         // Muda quando um addon de idiomas entra, sai, liga, desliga ou é atualizado (o app só refaz a tradução da tela nesse caso)
         public static string LanguageSignature() =>
             string.Join("|", Languages().Select(x => x.Addon.Manifest.Id + "@" + x.Addon.Manifest.Versao + ":" + x.Language.Codigo + ":" + x.Language.Versao));
-
-        // Addon de loja (o primeiro ligado): a janela "Loja de addons" só aparece se existir um
-        public static Addon StoreAddon() => All().FirstOrDefault(a => a.State.Enabled && a.IsStore);
 
         // Addon que oferece a página de importar (o primeiro ligado)
         public static Addon ImportAddon() => All().FirstOrDefault(a => a.State.Enabled && a.CanImport);
@@ -464,9 +459,8 @@ namespace AzulGroove
             bool theme = string.Equals(m.Tipo, "temas", StringComparison.OrdinalIgnoreCase);
             bool language = string.Equals(m.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
             bool queueAddon = string.Equals(m.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
-            bool storeAddon = string.Equals(m.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
             ValidateCover(m);
-            if (!program && !json && !theme && !language && !queueAddon && !storeAddon) throw new InvalidOperationException("O tipo do addon precisa ser \"programa\", \"json\", \"temas\", \"idiomas\", \"fila\" ou \"loja\".");
+            if (!program && !json && !theme && !language && !queueAddon) throw new InvalidOperationException("O tipo do addon precisa ser \"programa\", \"json\", \"temas\", \"idiomas\" ou \"fila\".");
             if (program)
             {
                 if (!fromRepo) throw new InvalidOperationException("Addons do tipo programa só podem ser instalados pelo link do GitHub (o app confere o hash do arquivo) ou por um arquivo do seu computador (Abrir arquivo).");
@@ -495,7 +489,6 @@ namespace AzulGroove
             else if (theme) ValidateThemes(m);
             else if (language) ValidateLanguages(m);
             else if (queueAddon) ValidateQueue(m);
-            else if (storeAddon) StoreCatalog.ValidateSpec(m);
             else
             {
                 JsonSearchSpec s = m.Buscar;

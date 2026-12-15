@@ -515,7 +515,6 @@ namespace AzulGroove
             settingsReady = true;
             if (launchPaths.Length > 0) pendingSeek = -1;
             if (launchPaths.Length > 0) await AddPathsAsync(launchPaths, true);
-            if (queue.Count == 0) SmartQueueFill();   // a próxima música já fica pronta na fila antes de você apertar play
             settingsTimer.Start();
             _ = StartupRefreshAsync();   // confere o que mudou enquanto o app estava fechado e liga o vigia de pastas
         }

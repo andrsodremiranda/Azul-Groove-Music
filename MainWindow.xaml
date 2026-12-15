@@ -647,23 +647,6 @@
                         <Grid>
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock Text="Músicas novas na fila" FontSize="14" FontWeight="SemiBold"/>
-                            <TextBlock Text="Enquanto a música toca, o app procura na internet músicas que você ainda não tem e já deixa algumas prontas na fila antes de a atual acabar. Precisa de um addon que busque e toque músicas." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                          </StackPanel>
-                          <CheckBox x:Name="PrefNewQ" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefNewQ_Click"/>
-                        </Grid>
-                      </Border>
-                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                          <TextBlock Text="Quantas músicas novas ficam prontas na fila" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                          <Button x:Name="PrefNewAheadBtn" Grid.Column="1" Style="{StaticResource PillBtn}" Content="Músicas novas à frente: 2" VerticalAlignment="Center" Click="PrefNewAhead_Click"/>
-                        </Grid>
-                      </Border>
-                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Seus gostos" FontSize="14" FontWeight="SemiBold"/>
                             <TextBlock Text="Estilos, artistas e idiomas que a fila inteligente e as recomendações usam" FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                           </StackPanel>
@@ -714,21 +697,6 @@
                           <TextBlock Text="Addons dão ao app novas fontes de música (buscar, ouvir e baixar), como os addons do Stremio. Instale pelo link do GitHub do addon ou colando o JSON. Cada addon é de quem o criou: instale só de quem você confia." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                         </StackPanel>
                         <Button Grid.Column="2" Style="{StaticResource PillBtn}" Padding="18,9" Content="Abrir" VerticalAlignment="Center" Click="PrefAddons_Click"/>
-                      </Grid>
-                    </Border>
-                  </Border>
-                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
-                    <Border Padding="18,14">
-                      <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <Border Width="42" Height="42" CornerRadius="13" Background="{DynamicResource Grad}" Margin="0,0,16,0" VerticalAlignment="Center">
-                          <TextBlock Text="&#xE719;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                          <TextBlock Text="Loja de addons" FontSize="14" FontWeight="SemiBold"/>
-                          <TextBlock Text="Veja uma lista de addons e instale com um toque, sem colar link. Se a loja ainda não estiver instalada, o app instala para você." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                        </StackPanel>
-                        <Button Grid.Column="2" Style="{StaticResource PillBtn}" Padding="18,9" Content="Abrir loja" VerticalAlignment="Center" Click="PrefStore_Click"/>
                       </Grid>
                     </Border>
                   </Border>
