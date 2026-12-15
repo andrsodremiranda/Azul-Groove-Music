@@ -151,6 +151,7 @@ namespace AzulGroove
                     foreach (var f in Directory.GetFiles(Dir, "*.json")) { var n = Path.GetFileName(f); if (FileName.IsMatch(n)) set.Add(n.Substring(0, n.Length - 5)); }
             }
             catch { }
+            foreach (var c in AddonCodes()) set.Add(c);   // idiomas de addons do tipo "idiomas"
             set.Remove(BaseLang);
             var order = new[] { "en", "es" };
             var list = new List<string> { BaseLang };
@@ -207,15 +208,45 @@ namespace AzulGroove
             catch (Exception ex) { AppLog.Write("Idiomas", "Falha ao ler idioma baixado " + code + ": " + ex.Message); return null; }
         }
 
-        // Vale o de maior versão (empate: o baixado)
+        // Idiomas que vêm de addons do tipo "idiomas" (ficam no manifest.json do addon; funcionam offline depois de instalados)
+        static List<string> AddonCodes()
+        {
+            try
+            {
+                return AddonStore.Languages().Select(x => (x.Language.Codigo ?? string.Empty).Trim().ToLowerInvariant())
+                    .Where(c => c != BaseLang && FileName.IsMatch(c + ".json")).Distinct().ToList();
+            }
+            catch (Exception ex) { AppLog.Write("Idiomas", "Falha ao listar idiomas dos addons: " + ex.Message); return new List<string>(); }
+        }
+
+        static Dictionary<string, string> ReadAddon(string code)
+        {
+            try
+            {
+                LanguageSpec best = null;
+                foreach (var x in AddonStore.Languages())
+                {
+                    if (!string.Equals((x.Language.Codigo ?? string.Empty).Trim(), code, StringComparison.OrdinalIgnoreCase) || x.Language.Textos == null) continue;
+                    if (best == null || x.Language.Versao > best.Versao) best = x.Language;
+                }
+                if (best == null) return null;
+                var d = new Dictionary<string, string>(StringComparer.Ordinal);
+                foreach (var kv in best.Textos) if (!string.IsNullOrEmpty(kv.Key) && kv.Value != null) d[kv.Key] = kv.Value;
+                d["_nome"] = best.Nome ?? string.Empty;
+                d["_versao"] = best.Versao.ToString(CultureInfo.InvariantCulture);
+                return d;
+            }
+            catch (Exception ex) { AppLog.Write("Idiomas", "Falha ao ler idioma de addon " + code + ": " + ex.Message); return null; }
+        }
+
+        // Vale o de maior versão entre o baixado, o embutido e o de addon (empate: nessa ordem)
         static Dictionary<string, string> Resolve(string code)
         {
             if (!FileName.IsMatch(code + ".json")) return null;
-            var disk = ReadDisk(code);
-            var emb = ReadEmbedded(code);
-            if (disk == null) return emb;
-            if (emb == null) return disk;
-            return Version(emb) > Version(disk) ? emb : disk;
+            Dictionary<string, string> best = null;
+            foreach (var c in new[] { ReadDisk(code), ReadEmbedded(code), ReadAddon(code) })
+                if (c != null && (best == null || Version(c) > Version(best))) best = c;
+            return best;
         }
 
         // ---------- Download do GitHub ----------
@@ -271,6 +302,14 @@ namespace AzulGroove
                 catch (Exception ex) { AppLog.Write("Idiomas", "Arquivo de idioma inválido (" + name + "): " + ex.Message); }
             }
             return changed;
+        }
+
+        // Depois de instalar, atualizar, ligar, desligar ou remover um addon de idiomas: volta ao idioma escolhido nas Configurações
+        // (se o addon dele saiu, o app fica em português; se voltou, o idioma volta na hora) e refaz a tradução da tela
+        public static void ReloadFor(string saved)
+        {
+            SetLanguage(string.IsNullOrWhiteSpace(saved) ? AutoLanguage() : saved);
+            Refresh();
         }
 
         // Depois de baixar: recarrega o idioma atual e refaz a tradução da tela

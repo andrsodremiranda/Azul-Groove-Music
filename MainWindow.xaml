@@ -39,7 +39,7 @@
           <Grid Width="176" Height="176">
             <Border CornerRadius="16" Background="{Binding Art, IsAsync=True, FallbackValue={StaticResource ArtPlaceholder}}" BorderBrush="#26FFFFFF" BorderThickness="1">
             </Border>
-            <TextBlock Text="{Binding Glyph}" FontFamily="Segoe MDL2 Assets" FontSize="52" Foreground="#55FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding ArtGlyph}" FontFamily="Segoe MDL2 Assets" FontSize="52" Foreground="#55FFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             <Border HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10" Padding="9,3" CornerRadius="8" Background="#E6051433">
               <TextBlock Text="{Binding Kind}" FontSize="11.5" Foreground="White"/>
             </Border>
@@ -225,11 +225,10 @@
           <!-- Bibliotecas -->
           <Grid x:Name="LibView" RenderTransformOrigin="0.5,0.5">
             <Grid.RenderTransform><TranslateTransform x:Name="LibShift"/></Grid.RenderTransform>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <Grid x:Name="Head" Margin="0,0,16,22">
               <StackPanel>
                 <TextBlock x:Name="PageTitle" Text="Início" FontSize="40" FontWeight="SemiBold"/>
-                <TextBlock x:Name="PageSub" Text="Mídia recente" FontSize="17" FontWeight="SemiBold" Margin="2,26,0,0"/>
                 <StackPanel x:Name="ScanStatus" Orientation="Horizontal" Visibility="Collapsed" Margin="2,12,0,0">
                   <ProgressBar x:Name="ScanBar" Width="190" Height="8" VerticalAlignment="Center" IsIndeterminate="True"/>
                   <TextBlock x:Name="ScanText" Text="Lendo arquivos..." FontSize="12" Foreground="{StaticResource Mute}" Margin="10,0,0,0" VerticalAlignment="Center"/>
@@ -290,7 +289,9 @@
               </StackPanel>
             </Border>
             </StackPanel>
-            <ListBox x:Name="Cards" VirtualizingPanel.ScrollUnit="Pixel" Grid.Row="2" Background="Transparent" BorderThickness="0" Margin="2,4,0,20"
+            <!-- O subtítulo (ex.: Mídia recente) fica logo acima da lista a que ele se refere, abaixo das seções dos addons -->
+            <TextBlock x:Name="PageSub" Grid.Row="2" Text="Mídia recente" FontSize="17" FontWeight="SemiBold" Margin="2,10,0,6"/>
+            <ListBox x:Name="Cards" VirtualizingPanel.ScrollUnit="Pixel" Grid.Row="3" Background="Transparent" BorderThickness="0" Margin="2,4,0,20"
                      ItemsPanel="{StaticResource VirtualizedRows}" ItemTemplate="{StaticResource CardRowT}"
                      ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True"
                      VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
@@ -305,7 +306,7 @@
                 </Style>
               </ListBox.ItemContainerStyle>
             </ListBox>
-            <StackPanel x:Name="Empty" Grid.Row="2" Visibility="Collapsed" Margin="2,10,0,0">
+            <StackPanel x:Name="Empty" Grid.Row="3" Visibility="Collapsed" Margin="2,10,0,0">
               <TextBlock Text="&#xE8D6;" FontFamily="Segoe MDL2 Assets" FontSize="54" Foreground="{DynamicResource Cyan}" HorizontalAlignment="Left" Margin="0,0,0,14">
                 <TextBlock.RenderTransform><TranslateTransform/></TextBlock.RenderTransform>
                 <TextBlock.Triggers><EventTrigger RoutedEvent="FrameworkElement.Loaded"><BeginStoryboard>
@@ -505,22 +506,30 @@
           <!-- Configurações -->
           <Grid x:Name="SettingsView" Visibility="Collapsed" Margin="40,18,24,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-            <StackPanel Margin="0,0,16,16">
-              <TextBlock Text="Configurações" FontSize="40" FontWeight="SemiBold"/>
-              <TextBlock Text="Personalize o Azul Groove Music" FontSize="17" FontWeight="SemiBold" Margin="2,26,0,0"/>
-            <WrapPanel x:Name="SettingsTabs" Margin="0,18,0,0">
-              <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="0" Tag="&#xE790;" Content="Aparência" IsChecked="True" Checked="SettingsTab_Checked"/>
-              <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="1" Tag="&#xE768;" Content="Reprodução" Checked="SettingsTab_Checked"/>
-              <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="2" Tag="&#xE945;" Content="Fila inteligente" Checked="SettingsTab_Checked"/>
-              <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="3" Tag="&#xE8F1;" Content="Biblioteca" Checked="SettingsTab_Checked"/>
-              <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="4" Tag="&#xE770;" Content="Sistema" Checked="SettingsTab_Checked"/>
-              <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="5" Tag="&#xE8B7;" Content="Dados" Checked="SettingsTab_Checked"/>
-            </WrapPanel>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <StackPanel Grid.ColumnSpan="2" Margin="0,0,16,18" Orientation="Horizontal">
+              <Border Width="52" Height="52" CornerRadius="16" Background="{DynamicResource Grad}" Margin="0,0,16,0">
+                <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="24" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="Configurações" FontSize="34" FontWeight="SemiBold"/>
+                <TextBlock Text="Personalize o Azul Groove Music" FontSize="13.5" Foreground="{StaticResource Mute}" Margin="2,2,0,0"/>
+              </StackPanel>
             </StackPanel>
-            <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <Border Grid.Row="1" Style="{StaticResource SetCard}" Width="236" Margin="0,0,22,24" VerticalAlignment="Top" Padding="10,12,10,8">
+              <StackPanel x:Name="SettingsTabs">
+                <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="0" Tag="&#xE790;" Content="Aparência" IsChecked="True" Checked="SettingsTab_Checked"/>
+                <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="1" Tag="&#xE768;" Content="Reprodução" Checked="SettingsTab_Checked"/>
+                <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="2" Tag="&#xE945;" Content="Fila inteligente" Checked="SettingsTab_Checked"/>
+                <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="3" Tag="&#xE8F1;" Content="Biblioteca" Checked="SettingsTab_Checked"/>
+                <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="4" Tag="&#xE770;" Content="Sistema" Checked="SettingsTab_Checked"/>
+                <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="5" Tag="&#xE8B7;" Content="Dados" Checked="SettingsTab_Checked"/>
+              </StackPanel>
+            </Border>
+            <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
               <StackPanel Margin="0,0,16,24" MaxWidth="760" HorizontalAlignment="Left">
                 <StackPanel x:Name="SetPgAppearance">
-                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
                     <StackPanel>
                     <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                       <Grid>
@@ -569,7 +578,7 @@
                   </Border>
                 </StackPanel>
                 <StackPanel x:Name="SetPgPlayback" Visibility="Collapsed">
-                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
                     <StackPanel>
                     <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                       <Grid>
@@ -615,7 +624,7 @@
                   </Border>
                 </StackPanel>
                 <StackPanel x:Name="SetPgSmart" Visibility="Collapsed">
-                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
                     <StackPanel>
                     <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                       <Grid>
@@ -638,6 +647,23 @@
                         <Grid>
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                           <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Músicas novas na fila" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Enquanto a música toca, o app procura na internet músicas que você ainda não tem e já deixa algumas prontas na fila antes de a atual acabar. Precisa de um addon que busque e toque músicas." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefNewQ" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefNewQ_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <TextBlock Text="Quantas músicas novas ficam prontas na fila" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                          <Button x:Name="PrefNewAheadBtn" Grid.Column="1" Style="{StaticResource PillBtn}" Content="Músicas novas à frente: 2" VerticalAlignment="Center" Click="PrefNewAhead_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                             <TextBlock Text="Seus gostos" FontSize="14" FontWeight="SemiBold"/>
                             <TextBlock Text="Estilos, artistas e idiomas que a fila inteligente e as recomendações usam" FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                           </StackPanel>
@@ -648,8 +674,8 @@
                   </Border>
                 </StackPanel>
                 <StackPanel x:Name="SetPgLibrary" Visibility="Collapsed">
-                  <TextBlock Text="Biblioteca" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,8"/>
-                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
+                  <TextBlock Text="Biblioteca" Style="{StaticResource SetSection}"/>
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
                     <StackPanel>
                       <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                         <Grid>
@@ -663,8 +689,8 @@
                       </Border>
                     </StackPanel>
                   </Border>
-                  <TextBlock Text="Addons" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,8"/>
-                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,10">
+                  <TextBlock Text="Addons" Style="{StaticResource SetSection}"/>
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,10">
                     <Border Padding="18,14">
                       <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -676,20 +702,38 @@
                       </Grid>
                     </Border>
                   </Border>
-                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
                     <Border Padding="18,14">
                       <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Border Width="42" Height="42" CornerRadius="13" Background="{DynamicResource Grad}" Margin="0,0,16,0" VerticalAlignment="Center">
+                          <TextBlock Text="&#xE774;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                           <TextBlock Text="Gerenciar addons" FontSize="14" FontWeight="SemiBold"/>
                           <TextBlock Text="Addons dão ao app novas fontes de música (buscar, ouvir e baixar), como os addons do Stremio. Instale pelo link do GitHub do addon ou colando o JSON. Cada addon é de quem o criou: instale só de quem você confia." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                         </StackPanel>
-                        <Button Grid.Column="1" Style="{StaticResource PillBtn}" Padding="18,9" Content="Abrir" VerticalAlignment="Center" Click="PrefAddons_Click"/>
+                        <Button Grid.Column="2" Style="{StaticResource PillBtn}" Padding="18,9" Content="Abrir" VerticalAlignment="Center" Click="PrefAddons_Click"/>
                       </Grid>
                     </Border>
                   </Border>
-                  <TextBlock Text="Ferramentas" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Cyan}" Margin="2,0,0,8"/>
-                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
+                    <Border Padding="18,14">
+                      <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Border Width="42" Height="42" CornerRadius="13" Background="{DynamicResource Grad}" Margin="0,0,16,0" VerticalAlignment="Center">
+                          <TextBlock Text="&#xE719;" FontFamily="Segoe MDL2 Assets" FontSize="19" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                          <TextBlock Text="Loja de addons" FontSize="14" FontWeight="SemiBold"/>
+                          <TextBlock Text="Veja uma lista de addons e instale com um toque, sem colar link. Se a loja ainda não estiver instalada, o app instala para você." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        <Button Grid.Column="2" Style="{StaticResource PillBtn}" Padding="18,9" Content="Abrir loja" VerticalAlignment="Center" Click="PrefStore_Click"/>
+                      </Grid>
+                    </Border>
+                  </Border>
+                  <TextBlock Text="Ferramentas" Style="{StaticResource SetSection}"/>
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
                     <StackPanel>
                       <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                         <Grid>
@@ -725,7 +769,7 @@
                   </Border>
                 </StackPanel>
                 <StackPanel x:Name="SetPgSystem" Visibility="Collapsed">
-                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
                     <StackPanel>
                     <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                       <Grid>
@@ -761,7 +805,7 @@
                   </Border>
                 </StackPanel>
                 <StackPanel x:Name="SetPgData" Visibility="Collapsed">
-                  <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,18">
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
                     <StackPanel>
                       <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                         <Grid>
@@ -812,16 +856,17 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
             <StackPanel Margin="0,0,16,22">
               <TextBlock Text="Sobre" FontSize="40" FontWeight="SemiBold"/>
-              <TextBlock Text="Azul Groove Music" FontSize="17" FontWeight="SemiBold" Margin="2,26,0,0"/>
+              <StackPanel Orientation="Horizontal" Margin="2,26,0,0">
+                <Image x:Name="AboutHeadIcon" Width="26" Height="26" Margin="0,0,10,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
+                <TextBlock Text="Azul Groove Music" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </StackPanel>
             </StackPanel>
             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
               <StackPanel Margin="0,0,16,24" MaxWidth="760" HorizontalAlignment="Left">
-                <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Padding="22,20" Margin="0,0,0,18">
+                <Border Style="{StaticResource SetCard}" Padding="22,20" Margin="0,0,0,18">
                   <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Width="68" Height="68" CornerRadius="22" Background="{DynamicResource Grad}" Margin="0,0,20,0" VerticalAlignment="Center">
-                      <TextBlock Text="♪" FontSize="32" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
+                    <Image x:Name="AboutIcon" Width="68" Height="68" Margin="0,0,20,0" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                       <TextBlock Text="Azul Groove Music" FontSize="22" FontWeight="SemiBold"/>
                       <TextBlock x:Name="AboutVersionTxt" FontSize="13.5" Foreground="{DynamicResource Cyan}" Margin="0,4,0,0"/>
@@ -866,18 +911,8 @@
                   <RadioButton Style="{StaticResource AboutTab}" GroupName="AboutTabs" Content="Créditos" Tag="cred" Click="AboutTab_Click"/>
                 </StackPanel>
                 <StackPanel x:Name="AboutTabUpd">
-                <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,6">
+                <Border Style="{StaticResource SetCard}" Margin="0,0,0,6">
                   <StackPanel>
-                        <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                      <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
-                          <TextBlock Text="Buscar atualizações ao abrir" FontSize="14" FontWeight="SemiBold"/>
-                          <TextBlock Text="Ao abrir o app, procura uma versão nova nos Releases do GitHub e pergunta se você quer instalar. Usa a internet." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
-                        </StackPanel>
-                        <CheckBox x:Name="PrefUpdate" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefUpdate_Click"/>
-                      </Grid>
-                    </Border>
                         <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                       <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -932,7 +967,7 @@
                 </StackPanel>
                 <StackPanel x:Name="AboutTabNews" Visibility="Collapsed"/>
                 <StackPanel x:Name="AboutTabCred" Visibility="Collapsed">
-                <Border Background="#1BFFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" CornerRadius="14" Margin="0,0,0,12">
+                <Border Style="{StaticResource SetCard}" Margin="0,0,0,12">
                   <StackPanel>
                       <Border Padding="18,13" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                         <Grid>
@@ -958,13 +993,6 @@
                       <Border Padding="18,13" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
                         <Grid>
                           <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                          <TextBlock Text="FFmpeg" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,14,0"/>
-                          <TextBlock Grid.Column="1" Text="Conversão dos downloads para MP3." FontSize="12.5" Foreground="{StaticResource Mute}" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                        </Grid>
-                      </Border>
-                      <Border Padding="18,13" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
-                        <Grid>
-                          <Grid.ColumnDefinitions><ColumnDefinition Width="250"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                           <TextBlock Text=".NET e WPF (Microsoft)" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,14,0"/>
                           <TextBlock Grid.Column="1" Text="Plataforma e interface do app." FontSize="12.5" Foreground="{StaticResource Mute}" TextWrapping="Wrap" VerticalAlignment="Center"/>
                         </Grid>
@@ -978,7 +1006,7 @@
                       </Border>
                   </StackPanel>
                 </Border>
-                <TextBlock Text="Cada componente segue a licença de seus autores. O Azul Groove Music não é afiliado a VideoLAN nem a nenhum serviço de música. Os addons são feitos por terceiros: baixe apenas conteúdo que você tem direito de baixar." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="2,4,0,16"/>
+                <TextBlock Text="Cada componente segue a licença de seus autores. O Azul Groove Music não é afiliado a VideoLAN nem a nenhum serviço de música. Os addons são feitos por terceiros e não fazem parte do app." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="2,4,0,16"/>
                 </StackPanel>
               </StackPanel>
             </ScrollViewer>

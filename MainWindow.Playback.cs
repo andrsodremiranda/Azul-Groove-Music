@@ -33,7 +33,7 @@ namespace AzulGroove
                 return;
             }
             missingChain = 0;
-            queue.Remove(it);
+            queue.Remove(it); userNext.Remove(it);
             RefreshQueue();
             if (cur != null) cur.IsPlaying = false;
             cur = it; it.IsPlaying = true;
@@ -61,7 +61,7 @@ namespace AzulGroove
         void AutoEnqueue(IEnumerable<Item> items, string message = null)
         {
             if (!prefs.AutoQueueNew || _mp == null || items == null) return;
-            var fresh = items.Where(i => i != null && !i.IsVideo && !i.IsStream && !ReferenceEquals(i, cur) && !queue.Contains(i)).Take(50).ToList();
+            var fresh = items.Where(i => i != null && !i.IsVideo && !i.IsStream && !IsAutoPath(i.FilePath) && !ReferenceEquals(i, cur) && !queue.Contains(i)).Take(50).ToList();   // as automáticas (lote/pré-carregar) não entram sozinhas pelo vigia de pastas
             if (fresh.Count == 0) return;
             var state = _mp.State;
             bool idle = cur == null || state == VLC.VLCState.Ended || state == VLC.VLCState.Stopped || state == VLC.VLCState.Error;
@@ -158,7 +158,8 @@ namespace AzulGroove
         void Step(int d, bool auto = false)
         {
             if (lib.Count == 0) return;
-            if (!auto && d > 0) SmartNoteSkip();   // pulou antes de contar como ouvida: aprende que não gostou
+            if (!auto && d > 0) SmartNoteSkip();   // pulou antes da metade: aprende que não gostou
+            else if (auto && d > 0) SmartNoteFinish();   // a faixa tocou até o fim: aprende que você gosta
             bool ps = stepping, pa = stepAuto; int pd = stepDir; stepping = true; stepAuto = auto; stepDir = d;
             try { StepCore(d, auto); }
             finally { stepping = ps; stepAuto = pa; stepDir = pd; }

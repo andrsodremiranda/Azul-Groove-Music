@@ -23,6 +23,48 @@ namespace AzulGroove
         {
             new ChangeEntry
             {
+                Version = "1.11.0",
+                Title = "Fila inteligente mais esperta e rápida",
+                Items = new[]
+                {
+                    "Novo: a fila de reprodução agora traz músicas novas, que você ainda não tem. Enquanto a música toca, o app procura na internet (pelos seus artistas e gostos) e deixa algumas prontas na fila antes de a atual acabar, misturadas com as sugestões da sua biblioteca",
+                    "Novo: em Configurações → Fila inteligente, o interruptor Músicas novas na fila e a opção de quantas ficam prontas (1, 2, 3 ou 5). Funciona sem baixar nada e precisa de um addon que busque e toque músicas, como o do YouTube",
+                    "Melhoria: se a fila ainda não tem as músicas novas faltando cerca de 30 s para a atual acabar, o app tenta de novo na hora, e repõe sozinho a cada minuto conforme as novas vão tocando",
+                    "Melhoria: a fila inteligente aprende mais rápido e melhor. Ela agora aprende com as músicas que você ouve até o fim, com as que você pula antes da metade e, principalmente, com as que você mesmo manda tocar a seguir",
+                    "Melhoria: o peso de uma música pulada diminui com o tempo (meia-vida de 3 semanas), e ouvir a faixa até o fim perdoa o pulo antigo, em vez de esconder a música para sempre",
+                    "Melhoria: a fila combina com o clima das últimas músicas que você ouviu e evita encher a fila com um artista só",
+                    "Melhoria: a fila inteligente ficou bem mais rápida: as notas fixas de cada música ficam em cache e só são refeitas quando seu gosto muda, e em bibliotecas enormes ela avalia uma amostra sorteada",
+                    "Melhoria: ao abrir o app a próxima música já fica escolhida na fila, pronta antes de você apertar play",
+                    "Novo: Ctrl+clique numa música manda tocar a seguir e Shift+clique põe no fim da fila, sem abrir o menu",
+                    "Melhoria: Tocar a seguir agora respeita a ordem em que você pediu (a primeira pedida toca primeiro) e passa na frente das sugestões automáticas; se a música já estava na fila, ela só muda de lugar, sem duplicar",
+                    "Melhoria: ao passar o mouse numa música da fila automática, o motivo agora pode ser: você escolheu antes, você costuma ouvir até o fim ou combina com o que você ouviu agora",
+                }
+            },
+            new ChangeEntry
+            {
+                Version = "1.10.0",
+                Title = "Configurações e Addons renovados",
+                Items = new[]
+                {
+                    "Novo: as Configurações ganharam uma barra lateral com ícones no lugar das abas horizontais, um cabeçalho com selo e cartões de opções mais arredondados e com degradê suave",
+                    "Novo: a janela de Addons foi refeita. Há um cartão para instalar (com exemplo no campo e botões Abrir arquivo e Instalar), um resumo de quantos addons estão instalados e ligados, e um cartão para cada addon com selo colorido, versão, tipo (Programa, Temas ou JSON), autor, descrição e opções",
+                    "Melhoria: ao desligar um addon, o cartão dele fica esmaecido na hora e ganha a etiqueta Desligado, sem recarregar a lista",
+                    "Melhoria: os botões Procurar atualização e Remover agora têm ícone, e as mensagens de instalação aparecem numa caixa própria (em vermelho quando dá erro)",
+                    "Melhoria: a janela Fontes e sugestões de busca ganhou o mesmo visual, com um cartão por addon",
+                    "Melhoria: as janelas de Addons rolam inteiras em telas pequenas, sem cortar a lista",
+                    "Melhoria: o cartão Gerenciar addons nas Configurações ganhou um selo com ícone",
+                    "Textos novos traduzidos para inglês e espanhol",
+                    "Licença atualizada: nova seção sobre Addons e conteúdo de terceiros, e a parte do YouTube foi removida",
+                    "Licença: o foro para resolver disputas passou a ser o de São Paulo/SP",
+                    "Novo: quando você abre o app depois de uma atualização em que a licença mudou, aparece um aviso com o que mudou e o botão Ler a licença",
+                    "Correção: a janela de boas-vindas e as de novidades, addons e atualização não ficam mais por cima da barra de tarefas nem coladas no topo: elas cabem na área útil da tela e rolam quando faltar espaço",
+                    "Melhoria: o app agora procura atualização sempre que abre (o interruptor Buscar atualizações ao abrir saiu das Configurações)",
+                    "Novo: o ícone do app aparece na página Sobre",
+                    "Créditos: saíram o FFmpeg e a frase sobre baixar conteúdo, porque o app não baixa nada"
+                }
+            },
+            new ChangeEntry
+            {
                 Version = "1.0.9",
                 Title = "Sua retrospectiva",
                 Items = new[]
@@ -158,9 +200,79 @@ namespace AzulGroove
                 ShowWhatsNew(first, last, false);
                 prefs.LastSeenVersion = current;   // só marca como vista depois que a janela foi mostrada e fechada
                 prefs.Save();
+                ShowLicenseNoticeIfNeeded(first);   // depois de atualizar: avisa se a licença (EULA) mudou
                 if (!first) await ShowTasteIfNeededAsync();   // depois de atualizar: novidades e, se houver pergunta nova, a configuração
             }
             catch (Exception ex) { App.LogError("Boas-vindas", ex); }
+        }
+
+        // Versão da licença (LICENSE.txt). Ao mudar a licença, suba este valor e atualize o texto do aviso em ShowLicenseNotice:
+        // quem abre o app depois de atualizar vê o aviso uma vez. Na primeira abertura não mostra (a licença já foi aceita na instalação).
+        const string LicenseVersion = "1.10.0";
+
+        void ShowLicenseNoticeIfNeeded(bool first)
+        {
+            try
+            {
+                if (string.Equals(prefs.LicenseSeen ?? string.Empty, LicenseVersion, StringComparison.Ordinal)) return;
+                bool read = false;
+                if (!first) read = ShowLicenseNotice();
+                prefs.LicenseSeen = LicenseVersion;
+                prefs.Save();
+                if (read) PrefLicense_Click(null, null);   // abre a licença completa depois de fechar o aviso
+            }
+            catch (Exception ex) { App.LogError("Aviso da licença", ex); }
+        }
+
+        // Aviso de licença atualizada. Devolve true se o usuário pediu para ler a licença completa.
+        bool ShowLicenseNotice()
+        {
+            var body = new StackPanel { Margin = new Thickness(30, 10, 30, 24) };
+
+            var head = new Grid();
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            head.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var badge = new Border
+            {
+                Width = 60, Height = 60, CornerRadius = new CornerRadius(18), Margin = new Thickness(0, 0, 18, 0),
+                Child = new TextBlock { Text = "\uE8A5", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 26, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+            badge.SetResourceReference(Border.BackgroundProperty, "Grad");
+            head.Children.Add(badge);
+            var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            titles.Children.Add(new TextBlock { Text = T.Get("Licença de uso atualizada"), FontSize = 22, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
+            titles.Children.Add(new TextBlock { Text = T.Get("A licença (EULA) do Azul Groove Music mudou nesta atualização"), FontSize = 13.5, Margin = new Thickness(0, 4, 0, 0), Foreground = (Brush)FindResource("Mute"), TextWrapping = TextWrapping.Wrap });
+            Grid.SetColumn(titles, 1);
+            head.Children.Add(titles);
+            body.Children.Add(head);
+
+            body.Children.Add(WelcomeSection(T.Get("O que mudou")));
+            body.Children.Add(WelcomeBullet(T.Get("Nova seção sobre Addons e conteúdo de terceiros: os addons são feitos por terceiros e a responsabilidade pelo que você instala e usa por meio deles é sua")));
+            body.Children.Add(WelcomeBullet(T.Get("O app não traz mais YouTube, yt-dlp nem FFmpeg, então eles saíram da licença e da lista de componentes")));
+            body.Children.Add(WelcomeBullet(T.Get("O foro para resolver disputas passou a ser o de São Paulo/SP (para consumidores, vale o foro do seu domicílio)")));
+            body.Children.Add(new TextBlock
+            {
+                Text = T.Get("Ao continuar usando o Azul Groove Music, você concorda com a licença atualizada. Se não concordar, desinstale o app."),
+                FontSize = 12.5, LineHeight = 18, Margin = new Thickness(0, 16, 0, 0), TextWrapping = TextWrapping.Wrap, Foreground = (Brush)FindResource("Mute")
+            });
+
+            var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 24, 0, 0) };
+            Button readBtn = BrandedButton(T.Get("Ler a licença"), false, false);
+            readBtn.Margin = new Thickness(0, 0, 10, 0);
+            Button ok = BrandedButton(T.Get("Entendi"), true, false);
+            ok.IsDefault = true; ok.IsCancel = true;
+            buttons.Children.Add(readBtn);
+            buttons.Children.Add(ok);
+            body.Children.Add(buttons);
+
+            bool wantsRead = false;
+            Button closeX;
+            Window win = NewBrandedWindow(540, body, out closeX);
+            win.Title = T.Get("Licença de uso") + " · Azul Groove Music";
+            ok.Click += (a, b) => win.Close();
+            readBtn.Click += (a, b) => { wantsRead = true; win.Close(); };
+            win.ShowDialog();
+            return wantsRead;
         }
 
         void PrefWhatsNew_Click(object s, RoutedEventArgs e)
@@ -307,7 +419,7 @@ namespace AzulGroove
             foreach (ChangeEntry entry in entries) list.Children.Add(WhatsNewVersionCard(entry));
             body.Children.Add(new ScrollViewer
             {
-                MaxHeight = first ? 220 : 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                MaxHeight = first ? 150 : 360, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
                 HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Padding = new Thickness(0, 0, 10, 0), Content = list
             });
 

@@ -11,14 +11,22 @@ using System.Windows.Media;
 
 namespace AzulGroove
 {
-    // Addons (v1.0.9): janela para instalar/ligar/atualizar/remover e a ligação com a busca, o "Ouvir" e o "Baixar".
+    // Addons (v1.0.9, visual novo na v1.10.0): janela para instalar/ligar/atualizar/remover e a ligação com a busca, o "Ouvir" e o "Baixar".
     public partial class MainWindow
     {
         // A lista de resultados/busca precisa ser refeita quando um addon liga, desliga, entra ou sai
+        string langAddonSig;   // assinatura dos addons de idiomas ligados; só muda quando algum entra, sai ou é atualizado
+
         void AddonsChanged()
         {
             ytSearchLast = null;
             try { YtSearchSchedule(); RefreshAddonMenus(); ApplyAccent(); RefreshV105Settings(); } catch (Exception ex) { App.LogError("Addons mudaram", ex); }   // ApplyAccent: um addon de temas que entra, sai, liga, desliga ou atualiza pode mudar as cores
+            try   // idem para um addon de idiomas: o idioma escolhido volta (ou cai para o português) na hora
+            {
+                string sig = AddonStore.LanguageSignature();
+                if (sig != langAddonSig) { langAddonSig = sig; T.ReloadFor(prefs.Language); RefreshLanguageUi(); }
+            }
+            catch (Exception ex) { App.LogError("Idiomas dos addons", ex); }
         }
 
         void PrefAddons_Click(object s, RoutedEventArgs e) => OpenAddonsWindow();
@@ -33,11 +41,22 @@ namespace AzulGroove
             sb.Append('\n');
             bool program = string.Equals(m.Tipo, "programa", StringComparison.OrdinalIgnoreCase);
             bool theme = string.Equals(m.Tipo, "temas", StringComparison.OrdinalIgnoreCase);
+            bool language = string.Equals(m.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
+            bool queueAddon = string.Equals(m.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
+            bool storeAddon = string.Equals(m.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
             sb.Append(program
                 ? "Programa: roda no seu computador, com as mesmas permissões do seu usuário. Instale só de quem você confia."
                 : theme
                     ? T.Get("Só cores: muda as cores do app ({0} temas); não roda nenhum programa e não acessa a internet.", m.Temas?.Length ?? 0)
-                    : "Só JSON: não roda nenhum programa; o app apenas consulta os endereços descritos no addon.");
+                    : language
+                        ? T.Get("Só idioma: traduz os textos do app; não roda nenhum programa e não acessa a internet.")
+                        : queueAddon
+                            ? T.Get("Só fila inteligente: traz opções de lote e de pré-carregamento de músicas novas; para buscar e baixar usa os seus outros addons.")
+                            : storeAddon
+                                ? (string.IsNullOrWhiteSpace(m.Loja?.Indice)
+                                    ? T.Get("Só loja: mostra uma lista de addons para você instalar; não roda nenhum programa. Cada addon da lista ainda pede a sua confirmação antes de instalar.")
+                                    : T.Get("Só loja: mostra uma lista de addons para você instalar e consulta a internet para atualizar essa lista; não roda nenhum programa. Cada addon da lista ainda pede a sua confirmação antes de instalar."))
+                                : "Só JSON: não roda nenhum programa; o app apenas consulta os endereços descritos no addon.");
             if (m.Permissoes != null && m.Permissoes.Length > 0)
             {
                 sb.Append("\n\nO que ele faz:");
@@ -117,29 +136,158 @@ namespace AzulGroove
             return panel;
         }
 
-        // Fontes de busca e sugestões: as opções que os addons marcaram para aparecer aqui (biblioteca e Configurações)
+        // ---------- peças visuais das janelas de Addons ----------
+        static Brush AddonHex(string c) => (Brush)new BrushConverter().ConvertFromString(c);
+
+        // Selinho de informação (versão, tipo, desligado)
+        Border AddonChip(string text, string fg, string bg)
+        {
+            return new Border
+            {
+                Background = AddonHex(bg), CornerRadius = new CornerRadius(8), Padding = new Thickness(8, 2, 8, 3),
+                Margin = new Thickness(0, 2, 6, 2), VerticalAlignment = VerticalAlignment.Center,
+                Child = new TextBlock { Text = text, FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = AddonHex(fg) }
+            };
+        }
+
+        // Botão de ação com ícone (atualizar, remover)
+        Button AddonActionButton(string glyph, string text, bool danger)
+        {
+            var sp = new StackPanel { Orientation = Orientation.Horizontal };
+            sp.Children.Add(new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 7, 0) });
+            sp.Children.Add(new TextBlock { Text = text, FontSize = 12.5, VerticalAlignment = VerticalAlignment.Center });
+            string hover = danger ? "#33FF5A6A" : "#1FFFFFFF";
+            var b = new Button
+            {
+                Content = sp, Cursor = System.Windows.Input.Cursors.Hand, FocusVisualStyle = (Style)FindResource("FocusRing"),
+                Foreground = danger ? AddonHex("#FF9AA2") : (Brush)FindResource("Foam"),
+                Padding = new Thickness(12, 7, 12, 7), Margin = new Thickness(0, 0, 8, 0)
+            };
+            b.Template = ParseButtonTemplate("<Border x:Name='b' CornerRadius='10' Background='#0FFFFFFF' BorderBrush='#2678AAFF' BorderThickness='1' Padding='{TemplateBinding Padding}'><ContentPresenter HorizontalAlignment='Center' VerticalAlignment='Center'/></Border>" +
+                "<ControlTemplate.Triggers><Trigger Property='IsMouseOver' Value='True'><Setter TargetName='b' Property='Background' Value='" + hover + "'/></Trigger>" +
+                "<Trigger Property='IsEnabled' Value='False'><Setter TargetName='b' Property='Opacity' Value='0.4'/></Trigger></ControlTemplate.Triggers>");
+            return b;
+        }
+
+        readonly Dictionary<string, ImageSource> addonCovers = new Dictionary<string, ImageSource>(StringComparer.Ordinal);
+
+        // Capa do manifest (data URI) já decodificada; null se o addon não tem capa ou ela não abre
+        ImageSource AddonCover(Addon addon)
+        {
+            string capa = addon.Manifest.Capa;
+            if (string.IsNullOrWhiteSpace(capa)) return null;
+            string key = addon.Manifest.Id + ":" + capa.Length + ":" + capa.GetHashCode();
+            if (addonCovers.TryGetValue(key, out ImageSource cached)) return cached;
+            ImageSource img = null;
+            try
+            {
+                int comma = capa.IndexOf(',');
+                byte[] data = Convert.FromBase64String(capa.Substring(comma + 1));
+                var bmp = new System.Windows.Media.Imaging.BitmapImage();
+                bmp.BeginInit();
+                bmp.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                bmp.DecodePixelWidth = 192;
+                bmp.StreamSource = new MemoryStream(data);
+                bmp.EndInit();
+                bmp.Freeze();
+                img = bmp;
+            }
+            catch (Exception ex) { App.LogError("Capa do addon " + addon.Manifest.Id, ex); }
+            addonCovers[key] = img;
+            return img;
+        }
+
+        // Selo do addon: a capa do manifest ou, sem ela, um selo colorido com a inicial (a cor sai do id, então é sempre a mesma)
+        Border AddonAvatar(Addon addon, double size)
+        {
+            ImageSource cover = AddonCover(addon);
+            if (cover != null)
+                return new Border
+                {
+                    Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.3), VerticalAlignment = VerticalAlignment.Top,
+                    Background = new ImageBrush(cover) { Stretch = Stretch.UniformToFill },
+                    BorderBrush = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1)
+                };
+            string[][] pal =
+            {
+                new[] { "#2F8CFF", "#4FD1FF" }, new[] { "#7C5CFF", "#B38BFF" }, new[] { "#13B58C", "#5BE3B8" },
+                new[] { "#FF7A59", "#FFB36B" }, new[] { "#E0529C", "#FF8FC5" }
+            };
+            int h = 0;
+            foreach (char c in addon.Manifest.Id ?? addon.Manifest.Nome ?? string.Empty) h = unchecked(h * 31 + c);
+            string[] p = pal[Math.Abs(h % pal.Length)];
+            string name = (addon.Manifest.Nome ?? "?").Trim();
+            return new Border
+            {
+                Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.3), VerticalAlignment = VerticalAlignment.Top,
+                Background = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(p[0]), (Color)ColorConverter.ConvertFromString(p[1]), 45),
+                Child = new TextBlock
+                {
+                    Text = name.Length > 0 ? name.Substring(0, 1).ToUpperInvariant() : "?", Foreground = Brushes.White,
+                    FontSize = size * 0.42, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
+                }
+            };
+        }
+
+        // Cabeçalho das janelas de addons: selo com ícone + título + subtítulo (o subtítulo é devolvido para ser atualizado)
+        Grid AddonHero(string title, string glyph, out TextBlock subtitle)
+        {
+            var hero = new Grid { Margin = new Thickness(0, 0, 0, 16) };
+            hero.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            hero.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var badge = new Border
+            {
+                Width = 52, Height = 52, CornerRadius = new CornerRadius(16), Background = (Brush)FindResource("Grad"), Margin = new Thickness(0, 0, 16, 0),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = (Color)FindResource("CyanColor"), BlurRadius = 22, ShadowDepth = 0, Opacity = 0.35 },
+                Child = new TextBlock { Text = glyph, FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 24, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+            hero.Children.Add(badge);
+            var texts = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            texts.Children.Add(new TextBlock { Text = title, FontSize = 26, FontWeight = FontWeights.SemiBold });
+            subtitle = new TextBlock { FontSize = 13, Foreground = (Brush)FindResource("Mute"), Margin = new Thickness(1, 2, 0, 0) };
+            texts.Children.Add(subtitle);
+            Grid.SetColumn(texts, 1); hero.Children.Add(texts);
+            return hero;
+        }
+
+        // Fontes e sugestões de busca: as opções que os addons marcaram para aparecer aqui (biblioteca e Configurações)
         void OpenSearchOptions()
         {
             var mute = (Brush)FindResource("Mute");
-            var body = new StackPanel { Margin = new Thickness(30, 10, 30, 24) };
-            body.Children.Add(new TextBlock { Text = T.Get("Fontes e sugestões de busca"), FontSize = 22, FontWeight = FontWeights.SemiBold });
-            body.Children.Add(new TextBlock
-            {
-                Text = T.Get("Escolha onde o app procura músicas. Tudo aqui vem dos addons instalados."),
-                FontSize = 13, LineHeight = 20, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 6)
-            });
+            var body = new StackPanel { Margin = new Thickness(30, 4, 30, 26) };
+            body.Children.Add(AddonHero(T.Get("Fontes e sugestões de busca"), "\uE721", out TextBlock sub));
+            sub.Text = T.Get("Escolha onde o app procura músicas. Tudo aqui vem dos addons instalados.");
+            sub.TextWrapping = TextWrapping.Wrap;
             int shown = 0;
             foreach (Addon ad in AddonStore.All().Where(x => x.State.Enabled && x.HasOptions))
             {
                 var opts = ad.Manifest.Opcoes.Where(o => o != null && o.Biblioteca).ToList();
                 if (opts.Count == 0) continue;
-                body.Children.Add(new TextBlock { Text = ad.Manifest.Nome, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 16, 0, 0) });
-                foreach (OptionSpec op in opts) { body.Children.Add(BuildOptionRow(ad, op)); shown++; }
+                var card = new Border { Style = (Style)FindResource("SetCard"), Padding = new Thickness(18, 14, 18, 16), Margin = new Thickness(0, 0, 0, 12) };
+                var inner = new StackPanel();
+                var title = new Grid();
+                title.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                title.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                var av = AddonAvatar(ad, 34); av.Margin = new Thickness(0, 0, 12, 0); av.VerticalAlignment = VerticalAlignment.Center;
+                title.Children.Add(av);
+                var nm = new TextBlock { Text = ad.Manifest.Nome, FontSize = 15, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+                Grid.SetColumn(nm, 1); title.Children.Add(nm);
+                inner.Children.Add(title);
+                foreach (OptionSpec op in opts) { inner.Children.Add(BuildOptionRow(ad, op)); shown++; }
+                card.Child = inner;
+                body.Children.Add(card);
             }
             if (shown == 0)
-                body.Children.Add(new TextBlock { Text = T.Get("Nenhum addon instalado tem opções de busca. Instale um em Configurações → Addons."), FontSize = 13, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 14, 0, 0) });
+            {
+                var empty = new Border { Style = (Style)FindResource("SetCard"), Padding = new Thickness(24, 26, 24, 26) };
+                var es = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+                es.Children.Add(new TextBlock { Text = "\uE774", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 30, Foreground = (Brush)FindResource("Cyan"), Opacity = 0.8, HorizontalAlignment = HorizontalAlignment.Center });
+                es.Children.Add(new TextBlock { Text = T.Get("Nenhum addon instalado tem opções de busca. Instale um em Configurações → Addons."), FontSize = 13, Foreground = mute, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 420, Margin = new Thickness(0, 10, 0, 0) });
+                empty.Child = es;
+                body.Children.Add(empty);
+            }
             Button closeX;
-            Window win = NewBrandedWindow(560, new ScrollViewer { MaxHeight = 560, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body, Focusable = false }, out closeX);
+            Window win = NewBrandedWindow(600, new ScrollViewer { MaxHeight = Math.Max(420, SystemParameters.WorkArea.Height - 140), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body, Focusable = false }, out closeX);
             win.Title = T.Get("Fontes e sugestões de busca · Azul Groove Music");
             win.ShowDialog();
         }
@@ -149,108 +297,167 @@ namespace AzulGroove
             var foam = (Brush)FindResource("Foam");
             var mute = (Brush)FindResource("Mute");
             var cyan = (Brush)FindResource("Cyan");
-            var glass = (Brush)new BrushConverter().ConvertFromString("#1BFFFFFF");
-            var edge = (Brush)new BrushConverter().ConvertFromString("#2678AAFF");
 
-            var body = new StackPanel { Margin = new Thickness(30, 10, 30, 24) };
-            body.Children.Add(new TextBlock { Text = T.Get("Addons"), FontSize = 22, FontWeight = FontWeights.SemiBold });
-            body.Children.Add(new TextBlock
+            var body = new StackPanel { Margin = new Thickness(30, 4, 30, 26) };
+            body.Children.Add(AddonHero(T.Get("Addons"), "\uE774", out TextBlock summary));
+
+            // ---- cartão de instalação ----
+            var installCard = new Border { Style = (Style)FindResource("SetCard"), Padding = new Thickness(18, 16, 18, 16) };
+            var ic = new StackPanel();
+            ic.Children.Add(new TextBlock { Text = T.Get("Instalar um addon"), FontSize = 14.5, FontWeight = FontWeights.SemiBold });
+            ic.Children.Add(new TextBlock
             {
-                Text = T.Get("Addons são complementos que dão ao app novas fontes de música (buscar, ouvir e baixar). Instale pelo link do GitHub do addon (usuario/repositorio), colando o JSON dele ou abrindo um arquivo do seu computador."),
-                FontSize = 13, LineHeight = 20, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 14)
+                Text = T.Get("Addons são complementos que dão ao app novas fontes de música (buscar, ouvir e baixar). Cada addon é de quem o criou: instale só de quem você confia."),
+                FontSize = 12.5, LineHeight = 18, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12)
             });
 
-            var input = new TextBox
+            TextBox input = BrandedTextBox(string.Empty);
+            input.AcceptsReturn = true; input.TextWrapping = TextWrapping.Wrap; input.MinHeight = 46; input.MaxHeight = 110; input.FontSize = 13.5;
+            var placeholder = new TextBlock
             {
-                MinHeight = 40, MaxHeight = 110, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                FontSize = 13.5, Padding = new Thickness(10, 8, 10, 8), Background = glass, Foreground = foam, CaretBrush = foam, BorderBrush = edge, BorderThickness = new Thickness(1)
+                Text = T.Get("usuario/repositorio, link do GitHub ou o JSON do addon"), FontSize = 13.5, Foreground = mute, Opacity = 0.65,
+                IsHitTestVisible = false, Margin = new Thickness(14, 12, 14, 0), VerticalAlignment = VerticalAlignment.Top, TextTrimming = TextTrimming.CharacterEllipsis
             };
-            body.Children.Add(input);
+            input.TextChanged += (a, b) => placeholder.Visibility = input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            var inputHost = new Grid();
+            inputHost.Children.Add(input); inputHost.Children.Add(placeholder);
+            ic.Children.Add(inputHost);
 
             var install = BrandedButton(T.Get("Instalar"), true, false);
-            var openFile = BrandedButton(T.Get("Abrir arquivo…"), false, true);
+            var openFile = BrandedButton(T.Get("Abrir arquivo…"), false, false);
             openFile.ToolTip = T.Get("Escolha o manifest.json de um addon que está no seu computador (se for do tipo programa, o .exe fica na mesma pasta)");
-            openFile.Margin = new Thickness(0, 0, 8, 0);
-            var installRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 10, 0, 0) };
-            installRow.Children.Add(openFile); installRow.Children.Add(install);
-            body.Children.Add(installRow);
+            openFile.Margin = new Thickness(0, 0, 10, 0);
+            var openStore = BrandedButton(T.Get("Loja de addons"), false, false);   // só aparece se houver um addon de loja ligado
+            openStore.ToolTip = T.Get("Veja uma lista de addons e instale com um toque");
+            openStore.Margin = new Thickness(0, 0, 10, 0);
+            var installRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
+            installRow.Children.Add(openStore); installRow.Children.Add(openFile); installRow.Children.Add(install);
+            ic.Children.Add(installRow);
 
-            var status = new TextBlock { FontSize = 12.5, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) };
-            body.Children.Add(status);
+            var status = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            var statusBox = new Border { Background = AddonHex("#1A2F8CFF"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed, Child = status };
+            ic.Children.Add(statusBox);
+            installCard.Child = ic;
+            body.Children.Add(installCard);
 
-            body.Children.Add(new TextBlock { Text = T.Get("Instalados"), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = cyan, Margin = new Thickness(0, 18, 0, 0) });
+            void SetStatus(string text, bool error = false)
+            {
+                status.Text = text ?? string.Empty;
+                status.Foreground = error ? AddonHex("#FF9AA2") : foam;
+                statusBox.Background = AddonHex(error ? "#26FF5A6A" : "#1A2F8CFF");
+                statusBox.Visibility = string.IsNullOrWhiteSpace(status.Text) ? Visibility.Collapsed : Visibility.Visible;
+            }
+
+            // ---- lista de instalados ----
+            var listHead = new Grid { Margin = new Thickness(2, 22, 0, 10) };
+            var listTitle = new TextBlock { Text = T.Get("Instalados"), FontSize = 13, FontWeight = FontWeights.SemiBold, Foreground = cyan, VerticalAlignment = VerticalAlignment.Center };
+            listHead.Children.Add(listTitle);
+            body.Children.Add(listHead);
             var list = new StackPanel();
-            body.Children.Add(new ScrollViewer { MaxHeight = 380, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = list, Focusable = false });
+            body.Children.Add(list);
 
             Button closeX;
-            Window win = NewBrandedWindow(640, body, out closeX);
+            Window win = NewBrandedWindow(700, new ScrollViewer { MaxHeight = Math.Max(420, SystemParameters.WorkArea.Height - 140), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body, Focusable = false }, out closeX);
             win.Title = T.Get("Addons · Azul Groove Music");
 
             bool busy = false;
             CancellationTokenSource cts = null;
             win.Closing += (a, b) => { if (busy) b.Cancel = true; };
-            void SetBusy(bool v) { busy = v; closeX.IsEnabled = !v; install.IsEnabled = !v; openFile.IsEnabled = !v; input.IsEnabled = !v; }
+            void SetBusy(bool v) { busy = v; closeX.IsEnabled = !v; install.IsEnabled = !v; openFile.IsEnabled = !v; openStore.IsEnabled = !v; input.IsEnabled = !v; }
 
             void Refresh()
             {
+                openStore.Visibility = AddonStore.StoreAddon() != null ? Visibility.Visible : Visibility.Collapsed;
                 list.Children.Clear();
                 IReadOnlyList<Addon> all = AddonStore.All();
+                int on = all.Count(x => x.State.Enabled);
+                summary.Text = all.Count == 0 ? T.Get("Nenhum addon instalado ainda.") : T.Get("{0} instalados · {1} ligados", all.Count, on);
                 if (all.Count == 0)
                 {
-                    list.Children.Add(new TextBlock { Text = T.Get("Nenhum addon instalado ainda."), FontSize = 13, Foreground = mute, Margin = new Thickness(0, 10, 0, 0) });
+                    var empty = new Border { Style = (Style)FindResource("SetCard"), Padding = new Thickness(24, 28, 24, 28) };
+                    var es = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+                    es.Children.Add(new TextBlock { Text = "\uE774", FontFamily = new FontFamily("Segoe MDL2 Assets"), FontSize = 32, Foreground = cyan, Opacity = 0.8, HorizontalAlignment = HorizontalAlignment.Center });
+                    es.Children.Add(new TextBlock { Text = T.Get("Nenhum addon instalado ainda."), FontSize = 14, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) });
+                    es.Children.Add(new TextBlock { Text = T.Get("Cole um link do GitHub acima para começar."), FontSize = 12.5, Foreground = mute, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) });
+                    empty.Child = es;
+                    list.Children.Add(empty);
                     return;
                 }
                 foreach (Addon ad in all)
                 {
                     Addon addon = ad;
-                    var card = new Border { Background = glass, BorderBrush = edge, BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(14, 12, 14, 12), Margin = new Thickness(0, 10, 0, 0) };
+                    var card = new Border { Style = (Style)FindResource("SetCard"), Padding = new Thickness(16, 14, 16, 14), Margin = new Thickness(0, 0, 0, 12) };
                     var g = new Grid();
+                    g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
                     g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-                    var info = new StackPanel { Margin = new Thickness(0, 0, 12, 0) };
-                    var head = new TextBlock { FontSize = 14.5, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
-                    head.Inlines.Add(new System.Windows.Documents.Run(addon.Manifest.Nome));
-                    head.Inlines.Add(new System.Windows.Documents.Run("   " + addon.Manifest.Versao) { Foreground = mute, FontWeight = FontWeights.Normal, FontSize = 12.5 });
+                    Border avatar = AddonAvatar(addon, string.IsNullOrWhiteSpace(addon.Manifest.Capa) ? 46 : 72);   // com capa o selo é maior
+                    avatar.Margin = new Thickness(0, 0, 14, 0);
+                    g.Children.Add(avatar);
+
+                    var info = new StackPanel();
+                    var head = new WrapPanel { Orientation = Orientation.Horizontal };
+                    head.Children.Add(new TextBlock { Text = addon.Manifest.Nome, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+                    if (!string.IsNullOrWhiteSpace(addon.Manifest.Versao))
+                    {
+                        string ver = addon.Manifest.Versao.Trim();
+                        head.Children.Add(AddonChip(ver.StartsWith("v", StringComparison.OrdinalIgnoreCase) ? ver : "v" + ver, "#C9DCF5", "#1FFFFFFF"));
+                    }
+                    if (addon.IsProgram) head.Children.Add(AddonChip(T.Get("Programa"), "#9FD2FF", "#262F8CFF"));
+                    else if (addon.IsTheme) head.Children.Add(AddonChip(T.Get("Temas"), "#E3C2FF", "#2A9B5CFF"));
+                    else if (addon.IsLanguage) head.Children.Add(AddonChip(T.Get("Idioma"), "#FFE2A8", "#26FFB020"));
+                    else if (addon.IsQueue) head.Children.Add(AddonChip(T.Get("Fila inteligente"), "#B8F5D2", "#2630D978"));
+                    else if (addon.IsStore) head.Children.Add(AddonChip(T.Get("Loja"), "#FFD0EE", "#26FF6AD5"));
+                    else head.Children.Add(AddonChip("JSON", "#9FF0D0", "#2613B58C"));
+                    Border offChip = AddonChip(T.Get("Desligado"), "#FFC7A0", "#33FF8A3D");
+                    offChip.Visibility = addon.State.Enabled ? Visibility.Collapsed : Visibility.Visible;
+                    head.Children.Add(offChip);
                     info.Children.Add(head);
-                    string kind = addon.IsProgram ? "programa" : addon.IsTheme ? "temas" : "json";
-                    string sub = kind + (string.IsNullOrWhiteSpace(addon.Manifest.Autor) ? string.Empty : "  ·  " + addon.Manifest.Autor) + (string.IsNullOrEmpty(addon.State.Repo) ? string.Empty : "  ·  github.com/" + addon.State.Repo);
-                    info.Children.Add(new TextBlock { Text = sub, FontSize = 12, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 3, 0, 0) });
+
+                    string sub = (string.IsNullOrWhiteSpace(addon.Manifest.Autor) ? string.Empty : addon.Manifest.Autor) +
+                                 (string.IsNullOrEmpty(addon.State.Repo) ? string.Empty : (string.IsNullOrWhiteSpace(addon.Manifest.Autor) ? string.Empty : "  ·  ") + "github.com/" + addon.State.Repo);
+                    if (sub.Length > 0)
+                        info.Children.Add(new TextBlock { Text = sub, FontSize = 12, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
+
+                    var details = new StackPanel();
                     if (!string.IsNullOrWhiteSpace(addon.Manifest.Descricao))
-                        info.Children.Add(new TextBlock { Text = addon.Manifest.Descricao, FontSize = 12.5, LineHeight = 18, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+                        details.Children.Add(new TextBlock { Text = addon.Manifest.Descricao, FontSize = 12.5, LineHeight = 18, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
                     if (addon.HasOptions)   // opções do addon (ex.: fontes de busca): a escolha vale na hora e fica salva
                         foreach (OptionSpec op in addon.Manifest.Opcoes)
-                            info.Children.Add(BuildOptionRow(addon, op));
-                    Grid.SetColumn(info, 0); g.Children.Add(info);
+                            details.Children.Add(BuildOptionRow(addon, op));
+                    info.Children.Add(details);
 
-                    var toggle = new CheckBox { Style = (Style)FindResource("Toggle"), IsChecked = addon.State.Enabled, VerticalAlignment = VerticalAlignment.Top };
+                    var buttons = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 14, 0, 0) };
+                    if (!string.IsNullOrEmpty(addon.State.Repo))
+                    {
+                        var upd = AddonActionButton("\uE72C", T.Get("Procurar atualização"), false);
+                        upd.Click += async (a, b) => await RunInstall(addon.State.Repo);
+                        buttons.Children.Add(upd);
+                    }
+                    var rem = AddonActionButton("\uE74D", T.Get("Remover"), true);
+                    rem.Click += (a, b) =>
+                    {
+                        if (!BrandedAsk("Remover addon?", "Remover " + addon.Manifest.Nome + " apaga o addon e os arquivos dele (as músicas já baixadas continuam na sua biblioteca).", "Remover", "Cancelar", "\uE74D", true)) return;
+                        try { AddonStore.Remove(addon); SetStatus(T.Get("Removido: {0}", addon.Manifest.Nome)); }
+                        catch (Exception ex) { App.LogError("Remover addon", ex); SetStatus(T.Get("Não foi possível remover: {0}", ex.Message), true); }
+                        Refresh(); AddonsChanged();
+                    };
+                    buttons.Children.Add(rem);
+                    info.Children.Add(buttons);
+                    Grid.SetColumn(info, 1); g.Children.Add(info);
+
+                    var toggle = new CheckBox { Style = (Style)FindResource("Toggle"), IsChecked = addon.State.Enabled, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(12, 2, 0, 0) };
+                    void Dim() { double o = addon.State.Enabled ? 1 : 0.5; avatar.Opacity = o; details.Opacity = o; offChip.Visibility = addon.State.Enabled ? Visibility.Collapsed : Visibility.Visible; }
+                    Dim();
                     toggle.Click += (a, b) =>
                     {
                         addon.State.Enabled = toggle.IsChecked == true;
                         try { AddonStore.Save(addon); } catch (Exception ex) { App.LogError("Salvar addon", ex); }
+                        Dim();
                         AddonsChanged();
                     };
-                    Grid.SetColumn(toggle, 1); g.Children.Add(toggle);
-
-                    var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(-12, 8, 0, 0) };
-                    if (!string.IsNullOrEmpty(addon.State.Repo))
-                    {
-                        var upd = BrandedButton(T.Get("Procurar atualização"), false, true);
-                        upd.Click += async (a, b) => await RunInstall(addon.State.Repo);
-                        buttons.Children.Add(upd);
-                    }
-                    var rem = BrandedButton(T.Get("Remover"), false, true);
-                    rem.Click += (a, b) =>
-                    {
-                        if (!BrandedAsk("Remover addon?", "Remover " + addon.Manifest.Nome + " apaga o addon e os arquivos dele (as músicas já baixadas continuam na sua biblioteca).", "Remover", "Cancelar", "\uE74D", true)) return;
-                        try { AddonStore.Remove(addon); status.Text = T.Get("Removido: {0}", addon.Manifest.Nome); }
-                        catch (Exception ex) { App.LogError("Remover addon", ex); status.Text = T.Get("Não foi possível remover: {0}", ex.Message); }
-                        Refresh(); AddonsChanged();
-                    };
-                    buttons.Children.Add(rem);
-                    Grid.SetRow(buttons, 1); Grid.SetColumnSpan(buttons, 2); g.Children.Add(buttons);
+                    Grid.SetColumn(toggle, 2); g.Children.Add(toggle);
 
                     card.Child = g;
                     list.Children.Add(card);
@@ -264,22 +471,22 @@ namespace AzulGroove
                 cts = new CancellationTokenSource();
                 try
                 {
-                    status.Foreground = mute;
-                    AddonInstallOutcome o = await AddonInstaller.InstallAsync(text, AddonConfirm, s => status.Text = s, cts.Token);
-                    status.Text = o.Message;
+                    SetStatus(T.Get("Instalando…"));
+                    AddonInstallOutcome o = await AddonInstaller.InstallAsync(text, AddonConfirm, s => SetStatus(s), cts.Token);
+                    SetStatus(o.Message);
                     if (o.Changed) { input.Text = string.Empty; AddonsChanged(); }
                 }
-                catch (OperationCanceledException) { status.Text = T.Get("Cancelado."); }
+                catch (OperationCanceledException) { SetStatus(T.Get("Cancelado.")); }
                 catch (Exception ex)
                 {
                     App.LogError("Instalar addon", ex);
-                    status.Foreground = (Brush)new BrushConverter().ConvertFromString("#FF8A8F");
-                    status.Text = T.Get("Não foi possível instalar: {0}", ex.Message);
+                    SetStatus(T.Get("Não foi possível instalar: {0}", ex.Message), true);
                 }
                 finally { SetBusy(false); Refresh(); }
             }
 
             install.Click += async (a, b) => await RunInstall(input.Text);
+            openStore.Click += (a, b) => { OpenAddonStore(); Refresh(); };   // a loja instala por conta própria; ao voltar a lista de instalados é refeita
             openFile.Click += async (a, b) =>
             {
                 var dlg = new Microsoft.Win32.OpenFileDialog

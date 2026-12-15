@@ -18,10 +18,11 @@ Antes de instalar, o app mostra nome, autor, o que o addon faz e a origem. Dados
 |---|---|
 | `id` | letras minúsculas, números e hífen (2 a 40) |
 | `nome`, `versao`, `autor`, `descricao` | textos mostrados ao usuário (`versao` no formato 1.2.3) |
-| `tipo` | `"programa"`, `"json"` ou `"temas"` |
+| `tipo` | `"programa"`, `"json"`, `"temas"`, `"idiomas"`, `"fila"` ou `"loja"` |
 | `executavel` | (programa) nome do `.exe` anexado ao release |
 | `argumentos` | (programa) argumentos fixos da linha de comando |
 | `acoes` | (programa) `buscar`, `resolver`, `baixar`, `preparar` |
+| `capa` | (qualquer tipo, opcional) foto/capa do addon no cartão de Configurações → Addons, dentro do próprio manifest: `"data:image/png;base64,..."` (png, jpeg ou webp). Use 256x256 e até uns 150 KB (o limite é 200 000 caracteres). O app nunca baixa a imagem da internet, então vale também para addons colados como JSON. Sem `capa`, o cartão mostra o selo colorido com a inicial. Veja **Capa do addon** abaixo |
 | `sigla` | 2 a 3 letras mostradas quando o resultado não tem capa |
 | `video` | `true` se o addon baixa vídeo (mostra o botão Vídeo) |
 | `permissoes` | frases curtas mostradas na confirmação |
@@ -30,7 +31,17 @@ Antes de instalar, o app mostra nome, autor, o que o addon faz e a origem. Dados
 | `importar` | (programa) cria um item no menu lateral com a página de importar links/playlists: `{"nome","titulo","dica","video":true}`. Exige as ações `importar` (e `testar`, para o botão Testar link) |
 | `opcoes` | (programa) escolhas que o usuário faz em **Configurações → Addons** (máx. 6): `[{"id","nome","descricao","tipo","biblioteca","padrao","valores":[{"valor","nome"}]}]`. `tipo` é `escolha` (uma só, caixa de seleção; padrão) ou `multipla` (várias ligadas ao mesmo tempo, uma chave por valor; `padrao` lista os ligados separados por vírgula). `biblioteca: true` faz a opção aparecer também no botão **Fontes** da busca e em **Configurações → Fontes e sugestões de busca**. A opção `fonte`/`fontes` também dá o texto "Buscando em ..." |
 | `temas` | (temas) lista de temas de cores, até 40: `[{"id","nome","cor1","cor2","fundo","escuro"}]`. Veja a seção **Tipo "temas"** |
+| `loja` | (loja) a lista de addons que a **Loja de addons** mostra: `{"titulo","indice","addons":[...]}`. Veja a seção **Tipo "loja"** |
+| `idiomas` | (idiomas) lista de idiomas da interface, até 5: `[{"codigo","nome","versao","textos":{"texto em português":"tradução"}}]`. Veja a seção **Tipo "idiomas"** |
 | `plataformas` | (programa) para addons que entregam faixas de mais de uma plataforma: `[{"host":"soundcloud.com","nome":"SoundCloud","sigla":"SC","video":false}]`. O app reconhece a plataforma pelo endereço (`url`) de cada resultado e usa esse nome, sigla, pasta de download e botão Vídeo (`video` vazio = igual ao addon) |
+
+## Capa do addon
+Para colocar uma foto no cartão do addon, converta a imagem (quadrada, de preferência 256x256) para texto e cole no campo `capa` do `manifest.json`. No PowerShell, dentro da pasta da imagem:
+
+```
+"data:image/png;base64," + [Convert]::ToBase64String([IO.File]::ReadAllBytes("capa.png")) | Set-Clipboard
+```
+(para `.jpg` use `data:image/jpeg;base64,`; para `.webp`, `data:image/webp;base64,`). Depois é só colar entre aspas: `"capa": "data:image/png;base64,iVBOR..."`. O cartão fica com a capa em 72 px, com cantos arredondados; se a imagem não abrir, aparece o selo normal.
 
 ## Tipo "programa" (protocolo)
 O app abre o `.exe` **uma vez por pedido**, envia **uma linha JSON** pela entrada padrão e lê a saída padrão (**uma linha JSON por evento**, em UTF-8). Variável de ambiente: `AZUL_GROOVE_ADDON_DIR` (pasta do addon).
@@ -89,7 +100,64 @@ Só muda as cores do app: não roda programa, não acessa a internet e não apar
 
 Os temas aparecem em **Configurações → Aparência → Cor de destaque**. Se o addon for desligado ou removido enquanto o tema está em uso, o app volta para a cor de destaque normal.
 
+## Tipo "idiomas"
+Só traduz os textos do app: não roda programa, não acessa a internet e não aparece na busca. O addon traz a tradução dentro do próprio `manifest.json` (igual aos temas), então funciona offline e dá para instalar colando o JSON. Cada item de `idiomas`:
+
+| Campo | O que é |
+|---|---|
+| `codigo` | código do idioma em letras minúsculas: `fr`, `de`, `it`, `es-mx`... (2 a 3 letras, com região opcional). Não vale `pt`: o português é o idioma base do app |
+| `nome` | nome mostrado no botão de idioma (até 30 letras), na língua dele: `Français` |
+| `versao` | número inteiro (1, 2, 3...). **Suba a cada correção**: entre o idioma embutido no app, o baixado do GitHub (`idiomas.zip`) e o do addon, vale o de maior versão |
+| `textos` | as traduções: `"texto em português": "tradução"`. Mesmo formato dos arquivos `en.json` e `es.json` (veja `LEIAME-IDIOMAS.md`): mantenha os mesmos `{0}`, `{1}`... e `\n` da chave; texto que faltar aparece em português. Até 5000 textos por idioma |
+
+O idioma do addon entra no botão de idioma em **Configurações → Idioma** (junto de Português, English e Español) e também é escolhido sozinho se o Windows estiver nesse idioma e você nunca tiver escolhido outro. Se o addon for desligado ou removido enquanto o idioma está em uso, o app volta para o português; ao ligar ou instalar de novo, o idioma volta na hora. O limite do `manifest.json` é 256 KB (cabem uns 2500 textos de tamanho médio).
+
+Para criar outro idioma: copie `idiomas/en.json` do projeto, traduza os valores, ponha o resultado em `textos` de um manifest novo (com `tipo: "idiomas"`) e instale colando o JSON ou por **Abrir arquivo…**. O addon de exemplo é o `idioma-frances` (Français).
+
+## Tipo "fila" (extras da fila inteligente)
+Não roda programa próprio e não aparece na busca: só traz **opções** para a fila inteligente. O motor fica no app e usa os seus **outros addons** (os que têm as ações `buscar` e `baixar`, ou `buscar` e `resolver` no modo "ouvir sem baixar") para achar, baixar e abrir as músicas novas. Sem um addon assim ligado, nada acontece. As opções (`opcoes`, até 6, só de escolha única, mesmo formato do tipo programa) são reconhecidas pelo `id`; as outras são ignoradas:
+
+| `id` | Valores | O que faz |
+|---|---|---|
+| `lote` | número (`0` = desligado) | quantas músicas novas baixar de uma vez, sem mexer na fila (vão para `Audio\Automatico` e para ★ Músicas automáticas) |
+| `intervalo` | minutos (15 a 1440) | de quanto em quanto tempo roda um lote (o primeiro, uns 2 minutos depois de abrir o app) |
+| `precarregar` | número (`0` = desligado) | quantas músicas novas ficam prontas na frente da fila (repostas a cada troca de faixa) |
+| `modo` | `baixar` ou `stream` | pré-carregar baixando antes ou só deixando o endereço do áudio pronto (toca pela internet, sem baixar) |
+| `limite` | número de arquivos | o lote e o pré-carregamento (modo baixar) param quando `Audio\Automatico` chega a esse total |
+| `porartista` | número | máximo de músicas do mesmo artista por lote ou rodada |
+
+As músicas novas são buscadas com os seus artistas e estilos favoritos como termos de busca (os mesmos das seções personalizadas), pulam o que você já tem, o que a fila inteligente já sugeriu, o que você bloqueou, vinhetas curtas (menos de 45 s) e mixes longos (mais de 10 min). O lote nunca entra sozinho na fila. O addon de exemplo é o `fila-inteligente-extra`.
+
+## Tipo "loja" (loja de addons)
+Não roda programa, não busca e não baixa nada sozinho: só traz uma **lista de addons** para você instalar com um toque. Com um addon de loja ligado, aparece o botão **Loja de addons** em Configurações → Addons. A janela da loja deixa procurar e mostra, em cada addon, se já está instalado ou se tem versão nova.
+
+Instalar pela loja é o mesmo caminho de sempre: o app lê o `manifest.json` de verdade do addon, mostra nome, autor, o que ele faz e a origem, e só instala depois do seu OK. A lista é só a vitrine; ela não consegue instalar nada escondido nem mudar o que o addon diz que faz.
+
+Campos de `loja`:
+
+| Campo | O que é |
+|---|---|
+| `titulo` | (opcional) nome da loja, até 60 letras |
+| `indice` | (opcional) link **https** de um JSON com a lista (formato abaixo). O app baixa a lista ao abrir a loja, então dá para acrescentar addons **sem lançar o addon da loja de novo**. Se não houver internet, vale a última lista que deu certo; se nunca deu, vale `addons` |
+| `addons` | lista que vai dentro do próprio manifest (funciona offline e quando o addon é instalado colando o JSON). Pelo menos um item aqui ou um `indice`. Até 200 |
+
+Cada item da lista (em `addons` e no JSON do `indice`):
+
+| Campo | O que é |
+|---|---|
+| `id` | o mesmo `id` do manifest do addon (letras minúsculas, números e hífen) |
+| `nome` | nome mostrado (até 60 letras) |
+| `descricao`, `autor` | textos mostrados no cartão (até 300 e 60 letras) |
+| `repo` | `usuario/repositorio` do GitHub: o app instala o último release dele. Use `repo` **ou** `url` |
+| `url` | alternativa ao `repo`: link **https** de um `manifest.json` (só para addons que não são do tipo `programa`) |
+| `versao` | (opcional, 1.2.3) permite mostrar "Atualização disponível" quando for maior que a instalada |
+| `tipo` | (opcional) `programa`, `json`, `temas`, `idiomas`, `fila` ou `loja`: só muda o selo do cartão |
+| `tags` | (opcional) até 5 palavras curtas; também entram na busca da loja |
+
+O JSON do `indice` pode ser `{"titulo":"...","addons":[ ... ]}` ou só a lista `[ ... ]`. Itens inválidos são ignorados (e anotados no log do app). Se dois itens tiverem o mesmo `id`, vale o primeiro. Um addon que já está instalado e veio de outra origem não é trocado: o app avisa e pede para remover antes. O addon de exemplo é o `loja-addons`.
+
 ## Segurança
 - Addons do tipo `programa` rodam com as mesmas permissões do seu usuário do Windows: instale só de quem você confia.
 - O app confere o sha256 do `.exe` informado pelo GitHub e só baixa arquivos do mesmo repositório.
 - O programa roda em processo separado (nunca dentro do app) e só quando você busca, ouve ou baixa.
+- Uma loja só lista: cada addon continua passando pela confirmação (nome, autor, o que faz e origem) e, se for programa, pela conferência do sha256. Instale lojas só de quem você confia, porque quem controla a lista decide o que aparece nela.

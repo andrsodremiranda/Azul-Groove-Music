@@ -74,6 +74,15 @@ namespace AzulGroove
         public bool IsVideo { get; }
         public string Kind => IsVideo ? "Vídeo" : "Música";
         public string Glyph => IsVideo ? "\uE714" : "\uE8D6";
+        // Ícone por cima do cartão: só aparece enquanto não há capa de verdade (com a capa carregada, ele some)
+        public string ArtGlyph
+        {
+            get
+            {
+                lock (artCache) { if (artCache.TryGetValue(FilePath, out Brush b) && b is ImageBrush) return string.Empty; }
+                return Glyph;
+            }
+        }
         public string Initial => Name.Length > 0 ? Name.Substring(0, 1).ToUpper() : "♪";
         // Relê as informações depois que o arquivo mudou (atualizar biblioteca)
         public void CopyFrom(Item fresh)
@@ -112,6 +121,7 @@ namespace AzulGroove
                         while (artOrder.Count > ArtCacheMax) artCache.Remove(artOrder.Dequeue());
                     }
                 }
+                if (real != null) PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ArtGlyph)));   // a capa chegou: o ícone sai de cima dela
                 return made;
             }
         }
@@ -394,8 +404,8 @@ namespace AzulGroove
                 try { Toast("Erro ao iniciar: " + ex.Message); } catch { }
             }
             finally { StartupBoost.End(); }   // abertura pronta: prioridade e memória reservada voltam ao normal
-            if (prefs.AutoUpdate) _ = UpdateAutoCheckAsync();   // procura versão nova nos Releases do GitHub
-            if (prefs.AutoUpdate) _ = RefreshLanguagesAsync();   // baixa traduções novas do GitHub (idiomas.zip)
+            _ = UpdateAutoCheckAsync();   // sempre que o app abre, procura versão nova nos Releases do GitHub
+            _ = RefreshLanguagesAsync();   // baixa traduções novas do GitHub (idiomas.zip)
             _ = ShowWelcomeIfNeededAsync();   // boas-vindas (primeira vez) ou novidades (depois de atualizar)
         }
 
@@ -450,6 +460,7 @@ namespace AzulGroove
             Deactivated += (a, b) => ClosePops();
             InitDownloads();
             InitYtSearch();
+            InitQueueExtras();
             RefreshAddonMenus();   // menus que os addons instalados trazem (importar, catálogos)
             InitLikes();
             InitHistory();
@@ -504,6 +515,7 @@ namespace AzulGroove
             settingsReady = true;
             if (launchPaths.Length > 0) pendingSeek = -1;
             if (launchPaths.Length > 0) await AddPathsAsync(launchPaths, true);
+            if (queue.Count == 0) SmartQueueFill();   // a próxima música já fica pronta na fila antes de você apertar play
             settingsTimer.Start();
             _ = StartupRefreshAsync();   // confere o que mudou enquanto o app estava fechado e liga o vigia de pastas
         }

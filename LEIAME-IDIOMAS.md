@@ -29,3 +29,6 @@ O app baixa `https://github.com/andrsodremiranda/Azul-Groove-Music/releases/down
 Só arquivos `.json` pequenos são lidos do zip; nada baixado é executado.
 
 `en.json` e `es.json` desta pasta também vão **dentro do app** (funcionam offline desde a primeira abertura).
+
+## Idioma por addon (sem GitHub e sem mexer no app)
+Também dá para entregar um idioma como addon do tipo `idiomas`: a tradução vai dentro do `manifest.json` (campo `idiomas[].textos`, o mesmo formato acima) e o idioma aparece no botão de **Configurações → Idioma**. Instale colando o JSON ou por **Abrir arquivo…** em Configurações → Addons. Veja a seção **Tipo "idiomas"** no `ADDONS.md`. Se o mesmo idioma existir no app, no GitHub e num addon, vale o de maior `versao` (`_versao`).

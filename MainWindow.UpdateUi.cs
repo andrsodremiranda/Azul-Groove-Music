@@ -37,8 +37,10 @@ namespace AzulGroove
                 Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
                 Background = abyss, Foreground = (Brush)FindResource("Foam"),
                 FontFamily = new FontFamily("Segoe UI Variable Text, Segoe UI"),
-                UseLayoutRounding = true, SnapsToDevicePixels = true, Icon = Icon
+                UseLayoutRounding = true, SnapsToDevicePixels = true, Icon = Icon,
+                MaxHeight = Math.Max(320, SystemParameters.WorkArea.Height - 24)   // nunca maior que a área útil (sem passar por baixo da barra de tarefas)
             };
+            win.Loaded += (a, b) => KeepInWorkArea(win);
             System.Windows.Shell.WindowChrome.SetWindowChrome(win, new System.Windows.Shell.WindowChrome
             {
                 CaptionHeight = 48, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(0),
@@ -49,7 +51,7 @@ namespace AzulGroove
 
             var grid = new Grid();
             grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(48) });
-            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });   // o conteúdo rola se a janela não couber na tela
             root.Children.Add(grid);
 
             var bar = new Grid();
@@ -63,14 +65,31 @@ namespace AzulGroove
             x.Click += (a, b) => win.Close();
             bar.Children.Add(x);
             grid.Children.Add(bar);
-            Grid.SetRow(body, 1);
-            grid.Children.Add(body);
+            var scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, Content = body };
+            Grid.SetRow(scroll, 1);
+            grid.Children.Add(scroll);
             closeX = x;
 
             var frame = new Border { BorderBrush = ModernOutline(), BorderThickness = new Thickness(1), Child = root };
             win.Content = frame;
             ModernizeWindow(win, frame);
             return win;
+        }
+
+        // Mantém a janela inteira dentro da área útil da tela (fora da barra de tarefas); janelas altas ficam centralizadas na vertical
+        static void KeepInWorkArea(Window w)
+        {
+            try
+            {
+                Rect wa = SystemParameters.WorkArea;
+                double cx = w.Left + w.ActualWidth / 2;
+                if (cx < wa.Left || cx > wa.Right) return;   // está em outro monitor: deixa onde está
+                double h = w.ActualHeight;
+                double top = Math.Min(Math.Max(w.Top, wa.Top + 8), wa.Bottom - h - 8);
+                if (h > wa.Height * 0.8) top = wa.Top + (wa.Height - h) / 2;
+                if (Math.Abs(top - w.Top) > 0.5) w.Top = top;
+            }
+            catch (Exception ex) { System.Diagnostics.Trace.WriteLine("KeepInWorkArea: " + ex.Message); }
         }
 
         // Fundo das janelas: degradê escuro, brilhos suaves e um fio de luz no topo
@@ -350,11 +369,11 @@ namespace AzulGroove
 
         // Atualização totalmente automática: baixa, instala em modo silencioso e o instalador abre o app de novo.
         // Só roda com a música parada (não corta o que você está ouvindo); se estiver tocando, tenta de novo no próximo ciclo.
-        async Task<bool> UpdSilentInstallAsync(UpdateInfo info)
+        async Task<bool> UpdSilentInstallAsync(UpdateInfo info, bool force = false)
         {
             bool playing = false;
             try { playing = _mp != null && _mp.IsPlaying; } catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not read playback state: " + ex.Message); }
-            if (playing) { SetUpdStatus("Versão " + info.Version.ToString(3) + " disponível: não instala sozinho com música tocando."); return false; }   // false = mostra a janela com a opção de atualizar
+            if (playing && !force) { SetUpdStatus("Versão " + info.Version.ToString(3) + " disponível: não instala sozinho com música tocando."); return false; }   // false = mostra a janela com a opção de atualizar
             try
             {
                 SetUpdStatus("Baixando a versão " + info.Version.ToString(3) + " em segundo plano…");
@@ -363,7 +382,7 @@ namespace AzulGroove
                     file = await UpdDownloadAsync(info, pct => SetUpdStatus("Baixando atualização… " + pct + "%"), limit.Token);
                 bool playingNow = false;
                 try { playingNow = _mp != null && _mp.IsPlaying; } catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not read playback state: " + ex.Message); }
-                if (playingNow) { SetUpdStatus("Versão " + info.Version.ToString(3) + " baixada: não instala sozinho com música tocando."); return false; }
+                if (playingNow && !force) { SetUpdStatus("Versão " + info.Version.ToString(3) + " baixada: não instala sozinho com música tocando."); return false; }
                 SetUpdStatus("Instalando a atualização…");
                 Toast("Atualizando o Azul Groove… o app abre de novo sozinho");
                 await Task.Delay(1500);

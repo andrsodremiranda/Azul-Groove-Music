@@ -24,6 +24,8 @@ namespace AzulGroove
         public bool GlobalMediaKeys { get; set; } = true;  // teclas de mídia do teclado funcionam mesmo com o app em segundo plano
         public bool LevelVolume { get; set; } = false;     // nivela o volume entre músicas (filtro do VLC; vale após reiniciar)
         public bool SmartQueue { get; set; } = true;       // fila inteligente: a cada troca de música a fila se completa sozinha pelo seu gosto
+        public bool NewInQueue { get; set; } = true;      // a fila procura músicas novas na internet e deixa algumas prontas antes de a atual acabar
+        public int NewAhead { get; set; } = 2;            // quantas músicas novas a fila mantém prontas
         public int SmartAhead { get; set; } = 2;           // quantas músicas à frente a fila inteligente mantém
         public bool AutoInstall { get; set; } = true;      // quando acha versão nova, baixa e instala sozinho em modo silencioso e reinicia o app
         public bool AutoUpdate { get; set; } = true;       // ao abrir o app, procura versão nova nos Releases do GitHub
@@ -34,6 +36,7 @@ namespace AzulGroove
         public string Theme { get; set; } = "";            // tema de um addon em uso ("idDoAddon/idDoTema"; vazio = vale a cor de destaque)
         public bool AutoTuned { get; set; } = false;       // a primeira abertura já ajustou o app ao seu PC (modo leve em PC fraco)
         public string LastSeenVersion { get; set; } = "";  // última versão cuja tela de boas-vindas/novidades já foi mostrada
+        public string LicenseSeen { get; set; } = "";       // versão da licença (EULA) cujo aviso de mudança já foi mostrado
         public string Language { get; set; } = "";         // idioma da interface ("" = automático pelo Windows; pt, en, es...)
         public int TasteVersion { get; set; } = 0;         // versão do assistente de gostos já respondida/pulada (0 = nunca)
         public System.Collections.Generic.List<string> TasteGenres { get; set; } = new System.Collections.Generic.List<string>();    // estilos marcados
@@ -145,6 +148,8 @@ namespace AzulGroove
             PrefAutoQueue.IsChecked = prefs.AutoQueueNew;
             PrefSmart.IsChecked = prefs.SmartQueue;
             PrefSmartAheadBtn.Content = T.Get("Músicas à frente: {0}", prefs.SmartAhead);
+            PrefNewQ.IsChecked = prefs.NewInQueue;
+            PrefNewAheadBtn.Content = T.Get("Músicas novas à frente: {0}", prefs.NewAhead);
             PrefTray.IsChecked = prefs.MinimizeToTray;
             PrefYtFolderTxt.Text = T.Get("Pasta dos downloads: {0}", ytFolder);
             PrefStartup.IsChecked = GetAutoStart();
@@ -311,7 +316,7 @@ namespace AzulGroove
 
         void PrefReset_Click(object s, RoutedEventArgs e)
         {
-            prefs.Animations = true; prefs.MinimizeToTray = true; prefs.ResumePlayback = true; prefs.GlobalMediaKeys = true; prefs.LevelVolume = false; prefs.LightMode = false; prefs.AutoQueueNew = true; prefs.SmartQueue = true; prefs.SmartAhead = 2; prefs.AutoUpdate = true; prefs.AutoInstall = true; prefs.UpdateSkipped = ""; prefs.FadeMs = 0; prefs.Lyrics = true; prefs.Accent = 0; prefs.Theme = "";
+            prefs.Animations = true; prefs.MinimizeToTray = true; prefs.ResumePlayback = true; prefs.GlobalMediaKeys = true; prefs.LevelVolume = false; prefs.LightMode = false; prefs.AutoQueueNew = true; prefs.SmartQueue = true; prefs.SmartAhead = 2; prefs.NewInQueue = true; prefs.NewAhead = 2; prefs.AutoUpdate = true; prefs.AutoInstall = true; prefs.UpdateSkipped = ""; prefs.FadeMs = 0; prefs.Lyrics = true; prefs.Accent = 0; prefs.Theme = "";
             prefs.Save();
             SetAutoStart(false);
             RefreshSettingsView();

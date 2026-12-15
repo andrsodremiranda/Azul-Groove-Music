@@ -87,6 +87,15 @@ namespace AzulGroove
         public double? Escuro { get; set; }   // opcional, 0,2 a 1: menor = fundo mais escuro (1 = fundo normal)
     }
 
+    // Idioma da interface (addons do tipo "idiomas"): só traduz os textos do app
+    sealed class LanguageSpec
+    {
+        public string Codigo { get; set; }      // fr, de, it... (2 a 3 letras minúsculas, opcionalmente com região, ex.: es-mx)
+        public string Nome { get; set; }        // nome mostrado no botão de idioma (ex.: Français)
+        public int Versao { get; set; }         // inteiro; suba a cada correção (vale a maior versão entre o app, o GitHub e o addon)
+        public Dictionary<string, string> Textos { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);   // "texto em português": "tradução"
+    }
+
     sealed class AddonManifest
     {
         public string Id { get; set; }
@@ -94,11 +103,12 @@ namespace AzulGroove
         public string Versao { get; set; }
         public string Autor { get; set; }
         public string Descricao { get; set; }
-        public string Tipo { get; set; }                        // "programa", "json" ou "temas"
+        public string Tipo { get; set; }                        // "programa", "json", "temas", "idiomas", "fila" ou "loja"
         public string Executavel { get; set; }                  // programa: nome do .exe anexado ao release
         public string[] Argumentos { get; set; } = Array.Empty<string>();
         public string[] Acoes { get; set; } = Array.Empty<string>();   // buscar, resolver, baixar, preparar
         public string Sigla { get; set; }                       // 2 a 3 letras mostradas quando o resultado não tem capa
+        public string Capa { get; set; }                        // foto/capa do addon no cartão: "data:image/png;base64,..." (png, jpeg ou webp; até ~150 KB, de preferência 256x256)
         public bool Video { get; set; }                         // o addon sabe baixar vídeo (mostra o botão Vídeo)
         public string[] Permissoes { get; set; } = Array.Empty<string>();   // frases curtas mostradas antes de instalar
         public JsonSearchSpec Buscar { get; set; }              // só no tipo "json"
@@ -107,6 +117,8 @@ namespace AzulGroove
         public OptionSpec[] Opcoes { get; set; } = Array.Empty<OptionSpec>();             // opções escolhidas em Addons (ex.: fonte de busca), enviadas no campo "config" (programa)
         public PlatformSpec[] Plataformas { get; set; } = Array.Empty<PlatformSpec>();    // nomes/siglas por endereço, quando o addon entrega faixas de mais de uma plataforma (programa)
         public ThemeSpec[] Temas { get; set; } = Array.Empty<ThemeSpec>();                // temas de cores (tipo "temas")
+        public LanguageSpec[] Idiomas { get; set; } = Array.Empty<LanguageSpec>();        // idiomas da interface (tipo "idiomas")
+        public StoreSpec Loja { get; set; }                                                // lista de addons para instalar (tipo "loja")
     }
 
     sealed class AddonState
@@ -131,9 +143,12 @@ namespace AzulGroove
         public string Dir;
         public bool IsProgram => string.Equals(Manifest.Tipo, "programa", StringComparison.OrdinalIgnoreCase);
         public bool IsTheme => string.Equals(Manifest.Tipo, "temas", StringComparison.OrdinalIgnoreCase);
+        public bool IsLanguage => string.Equals(Manifest.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
+        public bool IsQueue => string.Equals(Manifest.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
+        public bool IsStore => string.Equals(Manifest.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
         public bool HasCatalogs => IsProgram && Has("catalogo") && Manifest.Catalogos != null && Manifest.Catalogos.Length > 0;
         public bool CanImport => IsProgram && Has("importar") && Manifest.Importar != null;
-        public bool HasOptions => IsProgram && Manifest.Opcoes != null && Manifest.Opcoes.Length > 0;
+        public bool HasOptions => (IsProgram || IsQueue) && Manifest.Opcoes != null && Manifest.Opcoes.Length > 0;
 
         public static bool IsMulti(OptionSpec o) => string.Equals(o.Tipo, "multipla", StringComparison.OrdinalIgnoreCase);
 
@@ -201,7 +216,7 @@ namespace AzulGroove
 
         public bool Has(string acao)
         {
-            if (IsTheme) return false;   // tema só muda cores: não busca, não resolve, não baixa
+            if (IsTheme || IsLanguage || IsQueue || IsStore) return false;   // tema só muda cores, idioma só traduz textos, fila só traz opções e loja só lista addons: não buscam, não resolvem, não baixam
             if (!IsProgram) return acao == "buscar" ? Manifest.Buscar != null : acao == "resolver" || acao == "baixar";
             return Manifest.Acoes != null && Manifest.Acoes.Any(a => string.Equals(a, acao, StringComparison.OrdinalIgnoreCase));
         }
@@ -280,6 +295,23 @@ namespace AzulGroove
                     if (t != null) res.Add((a, t));
             return res;
         }
+
+        // Idiomas da interface dos addons ligados do tipo "idiomas"
+        public static List<(Addon Addon, LanguageSpec Language)> Languages()
+        {
+            var res = new List<(Addon, LanguageSpec)>();
+            foreach (Addon a in All().Where(x => x.State.Enabled && x.IsLanguage))
+                foreach (LanguageSpec l in a.Manifest.Idiomas ?? Array.Empty<LanguageSpec>())
+                    if (l != null && !string.IsNullOrWhiteSpace(l.Codigo)) res.Add((a, l));
+            return res;
+        }
+
+        // Muda quando um addon de idiomas entra, sai, liga, desliga ou é atualizado (o app só refaz a tradução da tela nesse caso)
+        public static string LanguageSignature() =>
+            string.Join("|", Languages().Select(x => x.Addon.Manifest.Id + "@" + x.Addon.Manifest.Versao + ":" + x.Language.Codigo + ":" + x.Language.Versao));
+
+        // Addon de loja (o primeiro ligado): a janela "Loja de addons" só aparece se existir um
+        public static Addon StoreAddon() => All().FirstOrDefault(a => a.State.Enabled && a.IsStore);
 
         // Addon que oferece a página de importar (o primeiro ligado)
         public static Addon ImportAddon() => All().FirstOrDefault(a => a.State.Enabled && a.CanImport);
@@ -430,7 +462,11 @@ namespace AzulGroove
             bool program = string.Equals(m.Tipo, "programa", StringComparison.OrdinalIgnoreCase);
             bool json = string.Equals(m.Tipo, "json", StringComparison.OrdinalIgnoreCase);
             bool theme = string.Equals(m.Tipo, "temas", StringComparison.OrdinalIgnoreCase);
-            if (!program && !json && !theme) throw new InvalidOperationException("O tipo do addon precisa ser \"programa\", \"json\" ou \"temas\".");
+            bool language = string.Equals(m.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
+            bool queueAddon = string.Equals(m.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
+            bool storeAddon = string.Equals(m.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
+            ValidateCover(m);
+            if (!program && !json && !theme && !language && !queueAddon && !storeAddon) throw new InvalidOperationException("O tipo do addon precisa ser \"programa\", \"json\", \"temas\", \"idiomas\", \"fila\" ou \"loja\".");
             if (program)
             {
                 if (!fromRepo) throw new InvalidOperationException("Addons do tipo programa só podem ser instalados pelo link do GitHub (o app confere o hash do arquivo) ou por um arquivo do seu computador (Abrir arquivo).");
@@ -447,28 +483,7 @@ namespace AzulGroove
                     }
                 }
                 if (m.Importar != null && (string.IsNullOrWhiteSpace(m.Importar.Nome) || m.Importar.Nome.Length > 30)) throw new InvalidOperationException("A página de importar do addon precisa de um nome de até 30 letras.");
-                if (m.Opcoes != null)
-                {
-                    if (m.Opcoes.Length > 6) throw new InvalidOperationException("O addon pede opções demais (o máximo é 6).");
-                    foreach (OptionSpec o in m.Opcoes)
-                    {
-                        if (o == null || string.IsNullOrWhiteSpace(o.Id) || !CatIdRx.IsMatch(o.Id)) throw new InvalidOperationException("Uma opção do addon tem id inválido.");
-                        if (string.IsNullOrWhiteSpace(o.Nome) || o.Nome.Length > 60) throw new InvalidOperationException("Uma opção do addon precisa de um nome de até 60 letras.");
-                        if (o.Descricao != null && o.Descricao.Length > 200) throw new InvalidOperationException("A descrição de uma opção do addon é grande demais.");
-                        if (o.Valores == null || o.Valores.Length < 2 || o.Valores.Length > 12) throw new InvalidOperationException("Cada opção do addon precisa de 2 a 12 valores.");
-                        foreach (OptionValue v in o.Valores)
-                            if (v == null || string.IsNullOrWhiteSpace(v.Valor) || !CatIdRx.IsMatch(v.Valor) || string.IsNullOrWhiteSpace(v.Nome) || v.Nome.Length > 60)
-                                throw new InvalidOperationException("Um valor de opção do addon é inválido.");
-                        if (o.Tipo != null && !string.Equals(o.Tipo, "escolha", StringComparison.OrdinalIgnoreCase) && !string.Equals(o.Tipo, "multipla", StringComparison.OrdinalIgnoreCase))
-                            throw new InvalidOperationException("O tipo de uma opção do addon só pode ser escolha ou multipla.");
-                        if (Addon.IsMulti(o))
-                        {
-                            string[] pads = (o.Padrao ?? string.Empty).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
-                            if (pads.Length == 0 || pads.Any(pd => !o.Valores.Any(v => v.Valor == pd.Trim()))) throw new InvalidOperationException("O padrão de uma opção do addon precisa listar só valores dela (separados por vírgula).");
-                        }
-                        else if (!o.Valores.Any(v => v.Valor == o.Padrao)) throw new InvalidOperationException("O valor padrão de uma opção do addon precisa ser um dos valores dela.");
-                    }
-                }
+                ValidateOptions(m);
                 if (m.Plataformas != null)
                 {
                     if (m.Plataformas.Length > 10) throw new InvalidOperationException("O addon lista plataformas demais (o máximo é 10).");
@@ -478,6 +493,9 @@ namespace AzulGroove
                 }
             }
             else if (theme) ValidateThemes(m);
+            else if (language) ValidateLanguages(m);
+            else if (queueAddon) ValidateQueue(m);
+            else if (storeAddon) StoreCatalog.ValidateSpec(m);
             else
             {
                 JsonSearchSpec s = m.Buscar;
@@ -504,6 +522,72 @@ namespace AzulGroove
                 if (t.Cor1 == null || !HexRx.IsMatch(t.Cor1) || t.Cor2 == null || !HexRx.IsMatch(t.Cor2)) throw new InvalidOperationException("O tema \"" + t.Id + "\" precisa de cor1 e cor2 no formato #RRGGBB.");
                 if (t.Fundo != null && !HexRx.IsMatch(t.Fundo)) throw new InvalidOperationException("O fundo do tema \"" + t.Id + "\" precisa estar no formato #RRGGBB.");
                 if (t.Escuro != null && (double.IsNaN(t.Escuro.Value) || t.Escuro.Value < 0.2 || t.Escuro.Value > 1)) throw new InvalidOperationException("O campo \"escuro\" do tema \"" + t.Id + "\" deve ficar entre 0,2 e 1.");
+            }
+        }
+
+        static readonly Regex CoverRx = new Regex(@"^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$", RegexOptions.Compiled);
+
+        // Capa do addon: imagem dentro do próprio manifest (nunca baixa nada da internet, então também vale para addons colados como JSON)
+        static void ValidateCover(AddonManifest m)
+        {
+            if (string.IsNullOrWhiteSpace(m.Capa)) return;
+            if (m.Capa.Length > 200000) throw new InvalidOperationException("A capa do addon é grande demais (o máximo é uns 150 KB; use uma imagem de 256x256).");
+            if (!CoverRx.IsMatch(m.Capa)) throw new InvalidOperationException("A capa do addon precisa ser uma imagem png, jpeg ou webp em base64, no formato data:image/png;base64,...");
+        }
+
+        static void ValidateOptions(AddonManifest m)
+        {
+            if (m.Opcoes != null)
+            {
+                if (m.Opcoes.Length > 6) throw new InvalidOperationException("O addon pede opções demais (o máximo é 6).");
+                foreach (OptionSpec o in m.Opcoes)
+                {
+                    if (o == null || string.IsNullOrWhiteSpace(o.Id) || !CatIdRx.IsMatch(o.Id)) throw new InvalidOperationException("Uma opção do addon tem id inválido.");
+                    if (string.IsNullOrWhiteSpace(o.Nome) || o.Nome.Length > 60) throw new InvalidOperationException("Uma opção do addon precisa de um nome de até 60 letras.");
+                    if (o.Descricao != null && o.Descricao.Length > 200) throw new InvalidOperationException("A descrição de uma opção do addon é grande demais.");
+                    if (o.Valores == null || o.Valores.Length < 2 || o.Valores.Length > 12) throw new InvalidOperationException("Cada opção do addon precisa de 2 a 12 valores.");
+                    foreach (OptionValue v in o.Valores)
+                        if (v == null || string.IsNullOrWhiteSpace(v.Valor) || !CatIdRx.IsMatch(v.Valor) || string.IsNullOrWhiteSpace(v.Nome) || v.Nome.Length > 60)
+                            throw new InvalidOperationException("Um valor de opção do addon é inválido.");
+                    if (o.Tipo != null && !string.Equals(o.Tipo, "escolha", StringComparison.OrdinalIgnoreCase) && !string.Equals(o.Tipo, "multipla", StringComparison.OrdinalIgnoreCase))
+                        throw new InvalidOperationException("O tipo de uma opção do addon só pode ser escolha ou multipla.");
+                    if (Addon.IsMulti(o))
+                    {
+                        string[] pads = (o.Padrao ?? string.Empty).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                        if (pads.Length == 0 || pads.Any(pd => !o.Valores.Any(v => v.Valor == pd.Trim()))) throw new InvalidOperationException("O padrão de uma opção do addon precisa listar só valores dela (separados por vírgula).");
+                    }
+                    else if (!o.Valores.Any(v => v.Valor == o.Padrao)) throw new InvalidOperationException("O valor padrão de uma opção do addon precisa ser um dos valores dela.");
+                }
+            }
+        }
+
+        // Addon "fila": só traz opções para a fila inteligente (lote e pré-carregamento); o app usa os outros addons para buscar e baixar
+        static void ValidateQueue(AddonManifest m)
+        {
+            if (m.Opcoes == null || m.Opcoes.Length == 0) throw new InvalidOperationException("Addon de fila: falta a lista \"opcoes\".");
+            if (m.Opcoes.Any(o => o != null && Addon.IsMulti(o))) throw new InvalidOperationException("Addon de fila: as opções são de escolha única.");
+            ValidateOptions(m);
+        }
+
+        static readonly Regex LangCodeRx = new Regex(@"^[a-z]{2,3}(-[a-z0-9]{2,8})?$", RegexOptions.Compiled);
+
+        static void ValidateLanguages(AddonManifest m)
+        {
+            if (m.Idiomas == null || m.Idiomas.Length == 0) throw new InvalidOperationException("Addon de idiomas: falta a lista \"idiomas\".");
+            if (m.Idiomas.Length > 5) throw new InvalidOperationException("O addon tem idiomas demais (o máximo é 5).");
+            var codes = new HashSet<string>(StringComparer.Ordinal);
+            foreach (LanguageSpec l in m.Idiomas)
+            {
+                if (l == null || string.IsNullOrEmpty(l.Codigo) || !LangCodeRx.IsMatch(l.Codigo)) throw new InvalidOperationException("Um idioma do addon tem código inválido (use letras minúsculas, como fr, de ou es-mx).");
+                if (l.Codigo.StartsWith("pt", StringComparison.Ordinal)) throw new InvalidOperationException("O português já é o idioma base do app: o addon não pode trazer \"" + l.Codigo + "\".");
+                if (!codes.Add(l.Codigo)) throw new InvalidOperationException("O idioma \"" + l.Codigo + "\" aparece mais de uma vez.");
+                if (string.IsNullOrWhiteSpace(l.Nome) || l.Nome.Length > 30) throw new InvalidOperationException("O idioma \"" + l.Codigo + "\" precisa de um nome de até 30 letras (ex.: Français).");
+                if (l.Versao < 1 || l.Versao > 1000000) throw new InvalidOperationException("O idioma \"" + l.Codigo + "\" precisa de uma versão inteira (1, 2, 3...).");
+                if (l.Textos == null || l.Textos.Count < 5) throw new InvalidOperationException("O idioma \"" + l.Codigo + "\" precisa de \"textos\" (pelo menos 5 traduções).");
+                if (l.Textos.Count > 5000) throw new InvalidOperationException("O idioma \"" + l.Codigo + "\" tem textos demais (o máximo é 5000).");
+                foreach (var kv in l.Textos)
+                    if (string.IsNullOrEmpty(kv.Key) || kv.Key.Length > 2000 || kv.Value == null || kv.Value.Length > 4000)
+                        throw new InvalidOperationException("O idioma \"" + l.Codigo + "\" tem um texto inválido ou grande demais.");
             }
         }
 

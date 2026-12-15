@@ -242,39 +242,70 @@
       </Setter>
     </Style>
 
-    <!-- Aba de categoria nas Configurações -->
+    <!-- Item da barra lateral das Configurações: ícone num selo, barra de destaque à esquerda -->
     <Style x:Key="SetTab" TargetType="RadioButton">
       <Setter Property="Foreground" Value="{StaticResource Mute}"/>
       <Setter Property="Cursor" Value="Hand"/>
-      <Setter Property="Margin" Value="0,0,8,8"/>
+      <Setter Property="Margin" Value="0,0,0,4"/>
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="bg" CornerRadius="18" Background="#14FFFFFF" BorderBrush="#2678AAFF" BorderThickness="1" Padding="14,8">
-              <StackPanel Orientation="Horizontal">
-                <TextBlock x:Name="ic" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <TextBlock Text="{TemplateBinding Content}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
-              </StackPanel>
-            </Border>
+            <Grid>
+              <Border x:Name="bg" CornerRadius="12" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" Padding="10,9,14,9">
+                <StackPanel Orientation="Horizontal">
+                  <Border x:Name="badge" Width="30" Height="30" CornerRadius="9" Background="#14FFFFFF" Margin="0,0,12,0">
+                    <TextBlock x:Name="ic" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Border>
+                  <TextBlock x:Name="tx" Text="{TemplateBinding Content}" FontSize="13.5" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+              </Border>
+              <Border x:Name="bar" Width="3" Height="18" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-1,0,0,0" Background="{DynamicResource Cyan}" Opacity="0"/>
+            </Grid>
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
-                <Setter TargetName="bg" Property="Background" Value="#24FFFFFF"/>
-                <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource Cyan}"/>
+                <Setter TargetName="bg" Property="Background" Value="#14FFFFFF"/>
+                <Setter Property="Foreground" Value="{StaticResource Foam}"/>
               </Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True">
                 <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource Cyan}"/>
               </Trigger>
               <Trigger Property="IsChecked" Value="True">
                 <Setter TargetName="bg" Property="Background" Value="{DynamicResource Az2E}"/>
-                <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource Cyan}"/>
+                <Setter TargetName="bg" Property="BorderBrush" Value="{DynamicResource Az44}"/>
+                <Setter TargetName="badge" Property="Background" Value="{DynamicResource Grad}"/>
+                <Setter TargetName="bar" Property="Opacity" Value="1"/>
                 <Setter Property="Foreground" Value="White"/>
-                <Setter TargetName="ic" Property="Foreground" Value="{DynamicResource Cyan}"/>
+                <Setter TargetName="ic" Property="Foreground" Value="White"/>
               </Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
+    </Style>
+
+    <!-- Cartão de um grupo de opções (Configurações e Addons) -->
+    <Style x:Key="SetCard" TargetType="Border">
+      <Setter Property="CornerRadius" Value="16"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="BorderBrush" Value="#2678AAFF"/>
+      <Setter Property="Background">
+        <Setter.Value>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#24FFFFFF" Offset="0"/>
+            <GradientStop Color="#0EFFFFFF" Offset="1"/>
+          </LinearGradientBrush>
+        </Setter.Value>
+      </Setter>
+    </Style>
+
+    <!-- Título de seção nas Configurações -->
+    <Style x:Key="SetSection" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource Cyan}"/>
+      <Setter Property="Margin" Value="4,6,0,10"/>
     </Style>
 
     <!-- Cartão de mídia: cresce ao passar o mouse -->

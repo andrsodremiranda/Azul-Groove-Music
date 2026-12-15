@@ -22,6 +22,7 @@ namespace AzulGroove
     {
         // Procura nos dois repositórios (o primeiro é o principal): vale o release mais novo que tenha o instalador
         static readonly string[] UpdateRepos = { "andrsodremiranda/Azul-Groove-Music", "andrsodremiranda/Azul-Groove-app" };
+        const string UpdateUrgentFlag = "urgente.flag";   // anexe um arquivo com este nome ao release para forçar a atualização
         const string UpdateReleasesUrl = "https://github.com/andrsodremiranda/Azul-Groove-Music/releases";
         const string UpdateAssetPrefix = "AzulGrooveMusic-Setup";
 
@@ -33,6 +34,7 @@ namespace AzulGroove
         {
             public Version Version;
             public string Tag, AssetName, AssetUrl, Sha256, Notes, Repo;
+            public bool Critical;   // o release tem o arquivo "urgente.flag" anexado: instala na hora, mesmo com a instalação automática desligada
         }
 
         static HttpClient CreateUpdHttp(TimeSpan timeout, bool binary = false)
@@ -92,12 +94,13 @@ namespace AzulGroove
                         foreach (JsonElement a in assets.EnumerateArray())
                         {
                             string name = a.TryGetProperty("name", out JsonElement n) ? n.GetString() : null;
+                            if (string.Equals(name, UpdateUrgentFlag, StringComparison.OrdinalIgnoreCase)) { info.Critical = true; continue; }   // arquivo-marca de emergência
+                            if (info.AssetName != null) continue;   // o instalador já foi achado; só falta ver se há o arquivo-marca
                             if (name == null || !name.StartsWith(UpdateAssetPrefix, StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
                             info.AssetName = name;
                             info.AssetUrl = a.TryGetProperty("browser_download_url", out JsonElement u) ? u.GetString() : null;
                             string digest = a.TryGetProperty("digest", out JsonElement d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
                             if (digest != null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) info.Sha256 = digest.Substring(7);
-                            break;
                         }
                     }
                     return info;
@@ -110,10 +113,10 @@ namespace AzulGroove
         {
             try
             {
-                await Task.Delay(StartupBoost.IsLowEnd ? 20000 : 6000); await UpdateCheckAsync(false);
+                await Task.Delay(1500); await UpdateCheckAsync(false);   // logo ao abrir (antes esperava 6 s, ou 20 s em PC fraco)
                 // Com a instalação automática ligada, continua olhando a cada 30 min enquanto o app está aberto
                 // (assim a versão nova do dia do lançamento chega mesmo com o app aberto desde o dia anterior)
-                while (prefs.AutoUpdate && prefs.AutoInstall) { await Task.Delay(TimeSpan.FromMinutes(30)); await UpdateCheckAsync(false); }
+                while (prefs.AutoInstall) { await Task.Delay(TimeSpan.FromMinutes(30)); await UpdateCheckAsync(false); }
             }
             catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Auto update check failed: " + ex.Message); }
         }
@@ -145,7 +148,8 @@ namespace AzulGroove
                 SetUpdStatus("Nova versão disponível: " + info.Version.ToString(3) + " (você tem " + current.ToString(3) + ").");
                 updPending = info; UpdShowPending();   // o botão "Atualizar agora" fica nas Configurações enquanto houver versão nova
                 // Instalação automática: só quando a música está parada; se não der (tocando, sem hash ou falhou), mostra a janela normal
-                if (!manual && prefs.AutoInstall && !string.IsNullOrEmpty(info.Sha256) && await UpdSilentInstallAsync(info)) return;
+                bool force = !manual && info.Critical;   // atualização de emergência (arquivo urgente.flag no release): ignora a preferência e o "agora não"
+                if (!manual && (prefs.AutoInstall || force) && !string.IsNullOrEmpty(info.Sha256) && await UpdSilentInstallAsync(info, force)) return;
                 if (!manual && string.Equals(prefs.UpdateSkipped, info.Tag, StringComparison.OrdinalIgnoreCase)) { Toast("Versão " + info.Version.ToString(3) + " disponível: Configurações → Sobre"); return; }   // você já disse "agora não" para esta
 
                 if (!manual && updPromptedTag == info.Tag) return;   // a busca de 30 em 30 min não repete a janela para a mesma versão na mesma sessão
@@ -198,7 +202,7 @@ namespace AzulGroove
         {
             Version v = Assembly.GetExecutingAssembly().GetName().Version;
             AboutVersionTxt.Text = T.Get("Versão {0}", v != null ? v.ToString(3) : "?");
-            PrefUpdate.IsChecked = prefs.AutoUpdate;
+            try { AboutIcon.Source = TitleIcon?.Source; AboutHeadIcon.Source = TitleIcon?.Source; } catch { }   // ícone do app na página Sobre
             PrefAutoInstall.IsChecked = prefs.AutoInstall;
             UpdShowPending();
         }
@@ -206,13 +210,6 @@ namespace AzulGroove
         void PrefAutoInstall_Click(object s, RoutedEventArgs e)
         {
             prefs.AutoInstall = ((CheckBox)s).IsChecked == true;
-            prefs.Save();
-        }
-
-        void PrefUpdate_Click(object s, RoutedEventArgs e)
-        {
-            prefs.AutoUpdate = ((CheckBox)s).IsChecked == true;
-            if (prefs.AutoUpdate) prefs.UpdateSkipped = string.Empty;
             prefs.Save();
         }
 
