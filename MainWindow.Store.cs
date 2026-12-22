@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -9,261 +12,330 @@ using System.Windows.Media;
 
 namespace AzulGroove
 {
-    // Loja de addons: a janela que o addon do tipo "loja" abre em Configurações → Addons → Loja de addons.
-    // Lista os addons da loja, deixa procurar e instalar/atualizar com um toque. A instalação é a de sempre
-    // (AddonInstaller.InstallAsync + AddonConfirm): o app lê o manifest de verdade e pede o seu OK antes de instalar.
+    // Lê a lista de um addon do tipo "loja": itens do próprio manifest ou do link "indice" (com cópia salva para quando não há internet)
+    static class StoreCatalog
+    {
+        static readonly Regex RepoRx = new Regex(@"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", RegexOptions.Compiled);
+
+        static string Cut(string s, int max)
+        {
+            s = (s ?? string.Empty).Trim();
+            return s.Length > max ? s.Substring(0, max) : s;
+        }
+
+        // Devolve o item limpo ou null quando é inválido (itens inválidos são ignorados e anotados no log)
+        static StoreEntry Clean(StoreEntry e)
+        {
+            if (e == null || !AddonStore.ValidId(e.Id)) return null;
+            string nome = Cut(e.Nome, 60);
+            if (nome.Length == 0) return null;
+            string tipo = (e.Tipo ?? string.Empty).Trim().ToLowerInvariant();
+            string repo = (e.Repo ?? string.Empty).Trim();
+            string url = (e.Url ?? string.Empty).Trim();
+            if (repo.Length > 0 && !RepoRx.IsMatch(repo)) return null;
+            if (repo.Length == 0)
+            {
+                if (url.Length == 0 || !(Uri.TryCreate(url, UriKind.Absolute, out Uri u) && u.Scheme == Uri.UriSchemeHttps)) return null;
+                if (tipo == "programa") return null;   // programa só instala pelo release do GitHub (o app confere o hash)
+            }
+            string versao = Version.TryParse((e.Versao ?? string.Empty).Trim(), out _) ? e.Versao.Trim() : null;
+            return new StoreEntry
+            {
+                Id = e.Id, Nome = nome, Descricao = Cut(e.Descricao, 300), Autor = Cut(e.Autor, 60), Versao = versao, Tipo = tipo,
+                Repo = repo.Length > 0 ? repo : null, Url = repo.Length > 0 ? null : url,
+                Tags = (e.Tags ?? Array.Empty<string>()).Where(t => !string.IsNullOrWhiteSpace(t)).Select(t => Cut(t, 24)).Take(5).ToArray()
+            };
+        }
+
+        static List<StoreEntry> CleanAll(IEnumerable<StoreEntry> raw)
+        {
+            var res = new List<StoreEntry>();
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (StoreEntry e in raw ?? Enumerable.Empty<StoreEntry>())
+            {
+                StoreEntry c = Clean(e);
+                if (c == null) { App.LogError("Item inválido na loja", new InvalidOperationException(e?.Id ?? "(sem id)")); continue; }
+                if (ids.Add(c.Id)) res.Add(c);   // com o mesmo id, vale o primeiro
+                if (res.Count >= 200) break;
+            }
+            return res;
+        }
+
+        // (título, itens, aviso). Com "indice": baixa a lista; sem internet vale a última que deu certo; se nunca deu, valem os "addons" do manifest
+        public static async Task<(string Title, List<StoreEntry> Items, string Note)> LoadAsync(Addon a, CancellationToken ct)
+        {
+            StoreSpec spec = a.Manifest.Loja ?? new StoreSpec();
+            string title = string.IsNullOrWhiteSpace(spec.Titulo) ? null : spec.Titulo.Trim();
+            string note = null;
+            List<StoreEntry> items = CleanAll(spec.Addons);
+
+            if (!string.IsNullOrWhiteSpace(spec.Indice))
+            {
+                string cache = Path.Combine(a.Dir, "indice-cache.json");
+                string text = null;
+                try
+                {
+                    text = await AddonInstaller.FetchTextAsync(spec.Indice, ct);
+                    try { Directory.CreateDirectory(a.Dir); File.WriteAllText(cache, text); } catch (Exception ex) { App.LogError("Salvar a lista da loja", ex); }
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex)
+                {
+                    App.LogError("Baixar a lista da loja", ex);
+                    try { if (File.Exists(cache)) { text = File.ReadAllText(cache); note = "Sem conexão com a lista online: mostrando a última lista salva."; } }
+                    catch (Exception ex2) { App.LogError("Ler a lista salva da loja", ex2); }
+                    if (text == null) note = "Não foi possível baixar a lista online: mostrando a lista que vem com a loja.";
+                }
+
+                if (text != null)
+                {
+                    try
+                    {
+                        using (JsonDocument doc = JsonDocument.Parse(text, new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }))
+                        {
+                            JsonElement root = doc.RootElement;
+                            JsonElement list = root;
+                            if (root.ValueKind == JsonValueKind.Object)
+                            {
+                                if (root.TryGetProperty("titulo", out JsonElement t) && t.ValueKind == JsonValueKind.String && title == null) title = Cut(t.GetString(), 60);
+                                if (!root.TryGetProperty("addons", out list)) list = default;
+                            }
+                            if (list.ValueKind == JsonValueKind.Array)
+                            {
+                                StoreEntry[] raw = JsonSerializer.Deserialize<StoreEntry[]>(list.GetRawText(), AddonStore.Json);
+                                List<StoreEntry> fromIndex = CleanAll(raw);
+                                if (fromIndex.Count > 0) items = fromIndex;
+                            }
+                        }
+                    }
+                    catch (Exception ex) { App.LogError("Ler a lista da loja", ex); note = "A lista online não pôde ser lida: mostrando a lista que vem com a loja."; }
+                }
+            }
+            return (title, items, note);
+        }
+    }
+
     public partial class MainWindow
     {
-        // Configurações → Loja de addons → Abrir loja: abre a loja; se ainda não existe, instala a oficial (com a confirmação de sempre)
-        async void PrefStore_Click(object s, RoutedEventArgs e)
+        List<StoreEntry> storeItems = new List<StoreEntry>();
+        string storeLoadedFor;      // id@versão da loja cuja lista está na tela
+        string storeNote;
+        bool storeLoading, storeBusy, storeBuilt;
+        TextBox storeSearch;
+        TextBlock storeTitleTxt, storeStatusTxt;
+        Border storeStatusBox;
+        StackPanel storeList;
+
+        // A aba Loja só existe enquanto houver um addon do tipo "loja" ligado
+        Addon StoreAddon() => AddonStore.All().FirstOrDefault(x => x.State.Enabled && x.IsStore);
+
+        void RefreshStoreTab()
         {
             try
             {
-                if (AddonStore.StoreAddon() == null)
+                if (SetTabStore == null) return;
+                Addon a = StoreAddon();
+                SetTabStore.Visibility = a != null ? Visibility.Visible : Visibility.Collapsed;
+                if (a == null)
                 {
-                    Addon off = AddonStore.All().FirstOrDefault(x => x.IsStore);
-                    if (off != null)   // instalada, só desligada: liga
+                    storeLoadedFor = null; storeItems.Clear();
+                    if (settingsTab == 6)
                     {
-                        off.State.Enabled = true;
-                        AddonStore.Save(off);
-                        AddonsChanged();
+                        if (SettingsTabs.Children[0] is RadioButton first) first.IsChecked = true;   // a loja saiu: volta para Aparência
                     }
-                    else
-                    {
-                        AddonInstallOutcome o = await AddonInstaller.InstallAsync(StoreCatalog.OfficialManifest, AddonConfirm, null, CancellationToken.None);
-                        if (o.Changed) AddonsChanged();
-                    }
+                    return;
                 }
-                if (AddonStore.StoreAddon() != null) OpenAddonStore();
+                if (settingsTab == 6 && storeBuilt) RenderStore();   // instalados/atualizações podem ter mudado
+            }
+            catch (Exception ex) { App.LogError("Aba Loja", ex); }
+        }
+
+        void BuildStoreUi()
+        {
+            if (storeBuilt) return;
+            storeBuilt = true;
+            Brush mute = (Brush)FindResource("Mute");
+
+            var card = new Border { Style = (Style)FindResource("SetCard"), Padding = new Thickness(18, 16, 18, 16), Margin = new Thickness(0, 0, 0, 14) };
+            var sp = new StackPanel();
+            storeTitleTxt = new TextBlock { Text = T.Get("Loja de addons"), FontSize = 16, FontWeight = FontWeights.SemiBold };
+            sp.Children.Add(storeTitleTxt);
+            sp.Children.Add(new TextBlock
+            {
+                Text = T.Get("Instale addons com um toque. Antes de instalar, o app mostra o que o addon faz e pede a sua confirmação. Instale só de quem você confia."),
+                FontSize = 12.5, LineHeight = 18, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 12)
+            });
+
+            storeSearch = BrandedTextBox(string.Empty);
+            storeSearch.FontSize = 13.5; storeSearch.MinHeight = 42;
+            var placeholder = new TextBlock
+            {
+                Text = T.Get("Procurar addons…"), FontSize = 13.5, Foreground = mute, Opacity = 0.65,
+                IsHitTestVisible = false, Margin = new Thickness(14, 11, 14, 0), VerticalAlignment = VerticalAlignment.Top
+            };
+            storeSearch.TextChanged += (a, b) => { placeholder.Visibility = storeSearch.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; RenderStore(); };
+            var host = new Grid();
+            host.Children.Add(storeSearch); host.Children.Add(placeholder);
+            sp.Children.Add(host);
+
+            var refresh = BrandedButton(T.Get("Atualizar lista"), false, false);
+            refresh.HorizontalAlignment = HorizontalAlignment.Right;
+            refresh.Margin = new Thickness(0, 12, 0, 0);
+            refresh.Click += async (a, b) => await LoadStoreAsync(true);
+            sp.Children.Add(refresh);
+
+            storeStatusTxt = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+            storeStatusBox = new Border { Background = AddonHex("#1A2F8CFF"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed, Child = storeStatusTxt };
+            sp.Children.Add(storeStatusBox);
+            card.Child = sp;
+
+            storeList = new StackPanel();
+            SetPgStore.Children.Add(card);
+            SetPgStore.Children.Add(storeList);
+        }
+
+        void SetStoreStatus(string text, bool error = false)
+        {
+            if (storeStatusBox == null) return;
+            if (string.IsNullOrEmpty(text)) { storeStatusBox.Visibility = Visibility.Collapsed; return; }
+            storeStatusTxt.Text = text;
+            storeStatusTxt.Foreground = error ? AddonHex("#FF9AA5") : (Brush)FindResource("Mute");
+            storeStatusBox.Background = AddonHex(error ? "#26FF4D6A" : "#1A2F8CFF");
+            storeStatusBox.Visibility = Visibility.Visible;
+        }
+
+        async Task LoadStoreAsync(bool force)
+        {
+            Addon a = StoreAddon();
+            if (a == null || storeLoading) return;
+            string key = a.Manifest.Id + "@" + a.Manifest.Versao;
+            if (!force && storeLoadedFor == key) { RenderStore(); return; }
+            storeLoading = true;
+            SetStoreStatus(T.Get("Carregando a lista…"));
+            try
+            {
+                using (var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+                {
+                    var r = await StoreCatalog.LoadAsync(a, cts.Token);
+                    storeItems = r.Items;
+                    storeNote = r.Note;
+                    storeLoadedFor = key;
+                    storeTitleTxt.Text = r.Title ?? T.Get("Loja de addons");
+                }
+                SetStoreStatus(storeNote == null ? null : T.Get(storeNote));
             }
             catch (Exception ex)
             {
-                App.LogError("Abrir a loja", ex);
-                Toast("Não foi possível abrir a loja: " + ex.Message);
+                App.LogError("Carregar a loja", ex);
+                SetStoreStatus(T.Get("Não foi possível carregar a lista: {0}", ex.Message), true);
             }
+            finally { storeLoading = false; RenderStore(); }
         }
 
-        void OpenAddonStore()
-        {
-            Addon storeAddon = AddonStore.StoreAddon();
-            if (storeAddon == null) { Toast("Instale e ligue um addon de loja para abrir a loja"); return; }
-
-            var mute = (Brush)FindResource("Mute");
-            var foam = (Brush)FindResource("Foam");
-            string title = string.IsNullOrWhiteSpace(storeAddon.Manifest.Loja?.Titulo) ? T.Get("Loja de addons") : storeAddon.Manifest.Loja.Titulo.Trim();
-
-            // ---- estado (declarado antes das funções locais que usam) ----
-            List<StoreEntry> items = StoreCatalog.Embedded(storeAddon);
-            bool installing = false, loading = false;
-            CancellationTokenSource loadCts = null;
-            Button closeX = null;
-
-            var body = new StackPanel { Margin = new Thickness(30, 4, 30, 26) };
-            body.Children.Add(AddonHero(title, "\uE719", out TextBlock summary));
-            summary.TextWrapping = TextWrapping.Wrap;
-            summary.Text = T.Get("Escolha um addon e toque em Instalar. Cada um mostra o que faz antes de instalar.");
-
-            // ---- busca + atualizar lista ----
-            TextBox search = BrandedTextBox(string.Empty);
-            search.FontSize = 13.5;
-            var placeholder = new TextBlock
-            {
-                Text = T.Get("Procurar addons"), FontSize = 13.5, Foreground = mute, Opacity = 0.65,
-                IsHitTestVisible = false, Margin = new Thickness(14, 12, 14, 0), VerticalAlignment = VerticalAlignment.Top
-            };
-            var searchHost = new Grid();
-            searchHost.Children.Add(search); searchHost.Children.Add(placeholder);
-            Button reload = BrandedButton(T.Get("Atualizar lista"), false, false);
-            reload.Margin = new Thickness(10, 0, 0, 0);
-            reload.VerticalAlignment = VerticalAlignment.Center;
-            Grid.SetColumn(reload, 1);
-            var searchRow = new Grid { Margin = new Thickness(0, 0, 0, 14) };
-            searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            searchRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            searchRow.Children.Add(searchHost); searchRow.Children.Add(reload);
-            body.Children.Add(searchRow);
-
-            var status = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
-            var statusBox = new Border { Background = AddonHex("#1A2F8CFF"), CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 9, 12, 9), Margin = new Thickness(0, 0, 0, 14), Visibility = Visibility.Collapsed, Child = status };
-            body.Children.Add(statusBox);
-
-            var list = new StackPanel();
-            body.Children.Add(list);
-
-            void SetStatus(string text, bool error = false)
-            {
-                status.Text = text ?? string.Empty;
-                status.Foreground = error ? AddonHex("#FF9AA2") : foam;
-                statusBox.Background = AddonHex(error ? "#26FF5A6A" : "#1A2F8CFF");
-                statusBox.Visibility = string.IsNullOrWhiteSpace(status.Text) ? Visibility.Collapsed : Visibility.Visible;
-            }
-
-            void Render()
-            {
-                list.Children.Clear();
-                string q = (search.Text ?? string.Empty).Trim();
-                List<StoreEntry> shown = q.Length == 0 ? items : items.Where(x => StoreMatches(x, q)).ToList();
-                foreach (StoreEntry entry in shown)
-                    list.Children.Add(BuildStoreCard(entry, async picked => await InstallFromStore(picked)));
-                if (shown.Count == 0)
-                {
-                    var empty = new Border { Style = (Style)FindResource("SetCard"), Padding = new Thickness(24, 26, 24, 26) };
-                    empty.Child = new TextBlock
-                    {
-                        Text = items.Count == 0 ? T.Get("Esta loja ainda não tem nenhum addon.") : T.Get("Nada encontrado para essa busca."),
-                        FontSize = 13, Foreground = mute, TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap
-                    };
-                    list.Children.Add(empty);
-                }
-                summary.Text = items.Count == 0
-                    ? T.Get("Escolha um addon e toque em Instalar. Cada um mostra o que faz antes de instalar.")
-                    : T.Get("{0} addons na loja · toque em Instalar; cada um mostra o que faz antes de instalar.", items.Count);
-            }
-
-            async Task InstallFromStore(StoreEntry entry)
-            {
-                if (installing) return;
-                installing = true; closeX.IsEnabled = false; list.IsEnabled = false;
-                try
-                {
-                    SetStatus(T.Get("Instalando…"));
-                    AddonInstallOutcome o = await AddonInstaller.InstallAsync(entry.Source, AddonConfirm, s => SetStatus(s), CancellationToken.None);
-                    SetStatus(o.Message);
-                    if (o.Changed) AddonsChanged();
-                }
-                catch (Exception ex)
-                {
-                    App.LogError("Instalar da loja", ex);
-                    SetStatus(T.Get("Não foi possível instalar: {0}", ex.Message), true);
-                }
-                finally { installing = false; closeX.IsEnabled = true; list.IsEnabled = true; Render(); }
-            }
-
-            async Task LoadList()
-            {
-                if (loading) return;
-                loading = true; reload.IsEnabled = false;
-                loadCts = new CancellationTokenSource();
-                try
-                {
-                    SetStatus(T.Get("Carregando a lista…"));
-                    StoreResult r = await StoreCatalog.LoadAsync(storeAddon, loadCts.Token);
-                    items = r.Items;
-                    SetStatus(string.IsNullOrEmpty(r.Note) ? string.Empty : T.Get(r.Note), r.Error);
-                }
-                catch (OperationCanceledException) { SetStatus(string.Empty); }   // a janela foi fechada no meio
-                catch (Exception ex)
-                {
-                    App.LogError("Loja de addons", ex);
-                    SetStatus(T.Get("Não foi possível carregar a loja: {0}", ex.Message), true);
-                }
-                finally { loading = false; reload.IsEnabled = true; Render(); }
-            }
-
-            Window win = NewBrandedWindow(700, new ScrollViewer { MaxHeight = Math.Max(420, SystemParameters.WorkArea.Height - 140), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body, Focusable = false }, out closeX);
-            win.Title = title + " · Azul Groove Music";
-            win.Closing += (sender, args) => { if (installing) args.Cancel = true; else loadCts?.Cancel(); };
-            search.TextChanged += (sender, args) => { placeholder.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed; Render(); };
-            reload.Click += async (sender, args) => await LoadList();
-
-            Render();                 // já mostra a lista que veio com o addon (funciona offline)...
-            _ = LoadList();           // ...e em seguida pega a lista atualizada, se o addon tiver um endereço "indice"
-            win.ShowDialog();
-        }
-
-        static bool StoreMatches(StoreEntry e, string q)
-        {
-            bool Has(string s) => !string.IsNullOrEmpty(s) && s.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0;
-            return Has(e.Nome) || Has(e.Descricao) || Has(e.Autor) || Has(e.Id) || Has(e.Tipo) || (e.Tags != null && e.Tags.Any(Has));
-        }
-
-        // Selo colorido com a inicial (a cor sai do id, então é sempre a mesma)
-        Border StoreAvatar(StoreEntry e, double size)
-        {
-            string[][] pal =
-            {
-                new[] { "#2F8CFF", "#4FD1FF" }, new[] { "#7C5CFF", "#B38BFF" }, new[] { "#13B58C", "#5BE3B8" },
-                new[] { "#FF7A59", "#FFB36B" }, new[] { "#E0529C", "#FF8FC5" }
-            };
-            int h = 0;
-            foreach (char c in e.Id ?? e.Nome ?? string.Empty) h = unchecked(h * 31 + c);
-            string[] p = pal[Math.Abs(h % pal.Length)];
-            string name = (e.Nome ?? "?").Trim();
-            return new Border
-            {
-                Width = size, Height = size, CornerRadius = new CornerRadius(size * 0.3), VerticalAlignment = VerticalAlignment.Top,
-                Background = new LinearGradientBrush((Color)ColorConverter.ConvertFromString(p[0]), (Color)ColorConverter.ConvertFromString(p[1]), 45),
-                Child = new TextBlock
-                {
-                    Text = name.Length > 0 ? name.Substring(0, 1).ToUpperInvariant() : "?", Foreground = Brushes.White,
-                    FontSize = size * 0.42, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
-                }
-            };
-        }
-
-        Border StoreTypeChip(string tipo)
+        string StoreTypeName(string tipo)
         {
             switch (tipo)
             {
-                case "programa": return AddonChip(T.Get("Programa"), "#9FD2FF", "#262F8CFF");
-                case "temas": return AddonChip(T.Get("Temas"), "#E3C2FF", "#2A9B5CFF");
-                case "idiomas": return AddonChip(T.Get("Idioma"), "#FFE2A8", "#26FFB020");
-                case "fila": return AddonChip(T.Get("Fila inteligente"), "#B8F5D2", "#2630D978");
-                case "json": return AddonChip("JSON", "#9FF0D0", "#2613B58C");
-                case "loja": return AddonChip(T.Get("Loja"), "#FFD0EE", "#26FF6AD5");
+                case "programa": return T.Get("Programa");
+                case "temas": return T.Get("Temas");
+                case "idiomas": return T.Get("Idioma");
+                case "fila": return T.Get("Fila inteligente");
+                case "loja": return T.Get("Loja");
+                case "json": return "JSON";
                 default: return null;
             }
         }
 
-        FrameworkElement BuildStoreCard(StoreEntry entry, Func<StoreEntry, Task> install)
+        void RenderStore()
         {
-            var mute = (Brush)FindResource("Mute");
-            StoreState st = StoreCatalog.StateOf(entry);
+            if (storeList == null) return;
+            storeList.Children.Clear();
+            Brush mute = (Brush)FindResource("Mute");
+            string q = (storeSearch?.Text ?? string.Empty).Trim();
+            IEnumerable<StoreEntry> view = storeItems;
+            if (q.Length > 0)
+                view = view.Where(e => StoreContains(e.Nome, q) || StoreContains(e.Descricao, q) || StoreContains(e.Autor, q) || StoreContains(e.Id, q) || (e.Tags ?? Array.Empty<string>()).Any(t => StoreContains(t, q)));
+            List<StoreEntry> list = view.ToList();
 
-            var card = new Border { Style = (Style)FindResource("SetCard"), Padding = new Thickness(16, 14, 16, 14), Margin = new Thickness(0, 0, 0, 12) };
-            var g = new Grid();
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            Border avatar = StoreAvatar(entry, 46);
-            avatar.Margin = new Thickness(0, 0, 14, 0);
-            g.Children.Add(avatar);
-
-            var info = new StackPanel();
-            var head = new WrapPanel { Orientation = Orientation.Horizontal };
-            head.Children.Add(new TextBlock { Text = entry.Nome, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
-            if (!string.IsNullOrEmpty(entry.Versao)) head.Children.Add(AddonChip("v" + entry.Versao, "#C9DCF5", "#1FFFFFFF"));
-            Border typeChip = StoreTypeChip(entry.Tipo);
-            if (typeChip != null) head.Children.Add(typeChip);
-            if (st == StoreState.Installed) head.Children.Add(AddonChip(T.Get("Instalado"), "#B8F5D2", "#2630D978"));
-            else if (st == StoreState.Update) head.Children.Add(AddonChip(T.Get("Atualização disponível"), "#FFE2A8", "#26FFB020"));
-            info.Children.Add(head);
-
-            string sub = (string.IsNullOrWhiteSpace(entry.Autor) ? string.Empty : entry.Autor) +
-                         (string.IsNullOrEmpty(entry.Repo) ? string.Empty : (string.IsNullOrWhiteSpace(entry.Autor) ? string.Empty : "  ·  ") + "github.com/" + entry.Repo);
-            if (sub.Length > 0)
-                info.Children.Add(new TextBlock { Text = sub, FontSize = 12, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) });
-            if (!string.IsNullOrWhiteSpace(entry.Descricao))
-                info.Children.Add(new TextBlock { Text = entry.Descricao, FontSize = 12.5, LineHeight = 18, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) });
-            if (entry.Tags != null && entry.Tags.Length > 0)
+            if (list.Count == 0)
             {
-                var tags = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
-                foreach (string tag in entry.Tags) tags.Children.Add(AddonChip(tag, "#C9DCF5", "#14FFFFFF"));
-                info.Children.Add(tags);
+                var empty = new Border { Style = (Style)FindResource("SetCard"), Padding = new Thickness(24, 26, 24, 26) };
+                empty.Child = new TextBlock
+                {
+                    Text = storeLoading ? T.Get("Carregando a lista…") : (storeItems.Count == 0 ? T.Get("A loja não tem nenhum addon na lista.") : T.Get("Nenhum addon encontrado.")),
+                    FontSize = 13.5, Foreground = mute, TextWrapping = TextWrapping.Wrap, HorizontalAlignment = HorizontalAlignment.Center
+                };
+                storeList.Children.Add(empty);
+                return;
             }
-            Grid.SetColumn(info, 1); g.Children.Add(info);
 
-            string label = st == StoreState.Installed ? T.Get("Instalado") : st == StoreState.Update ? T.Get("Atualizar addon") : T.Get("Instalar");
-            Button act = BrandedButton(label, st != StoreState.Installed, false);
-            act.IsEnabled = st != StoreState.Installed;
-            act.VerticalAlignment = VerticalAlignment.Top;
-            act.Margin = new Thickness(12, 0, 0, 0);
-            act.Click += async (sender, args) => await install(entry);
-            Grid.SetColumn(act, 2); g.Children.Add(act);
+            foreach (StoreEntry e in list)
+            {
+                StoreEntry entry = e;
+                Addon installed = AddonStore.Find(entry.Id);
+                bool hasUpdate = false;
+                if (installed != null && Version.TryParse(entry.Versao ?? string.Empty, out Version nv) && Version.TryParse(installed.Manifest.Versao ?? string.Empty, out Version cur)) hasUpdate = nv > cur;
 
-            card.Child = g;
-            return card;
+                var card = new Border { Style = (Style)FindResource("SetCard"), Padding = new Thickness(16, 14, 16, 14), Margin = new Thickness(0, 0, 0, 12) };
+                var g = new Grid();
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                var info = new StackPanel { Margin = new Thickness(0, 0, 14, 0) };
+                var head = new WrapPanel { Orientation = Orientation.Horizontal };
+                head.Children.Add(new TextBlock { Text = entry.Nome, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center });
+                if (!string.IsNullOrEmpty(entry.Versao)) head.Children.Add(AddonChip("v" + entry.Versao, "#C9DCF5", "#1FFFFFFF"));
+                string tn = StoreTypeName(entry.Tipo);
+                if (tn != null) head.Children.Add(AddonChip(tn, "#9FD2FF", "#262F8CFF"));
+                if (installed != null) head.Children.Add(hasUpdate ? AddonChip(T.Get("Atualização disponível"), "#FFE2A8", "#26FFB020") : AddonChip(T.Get("Instalado"), "#B8F5D2", "#2630D978"));
+                info.Children.Add(head);
+
+                if (!string.IsNullOrWhiteSpace(entry.Descricao))
+                    info.Children.Add(new TextBlock { Text = entry.Descricao, FontSize = 12.5, LineHeight = 18, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0) });
+
+                string sub = string.IsNullOrWhiteSpace(entry.Autor) ? string.Empty : T.Get("por {0}", entry.Autor);
+                if (entry.Tags != null && entry.Tags.Length > 0) sub += (sub.Length > 0 ? "  ·  " : string.Empty) + string.Join(", ", entry.Tags);
+                if (sub.Length > 0)
+                    info.Children.Add(new TextBlock { Text = sub, FontSize = 11.5, Foreground = mute, Opacity = 0.8, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0) });
+                g.Children.Add(info);
+
+                string label = installed == null ? T.Get("Instalar") : (hasUpdate ? T.Get("Atualizar") : T.Get("Instalado"));
+                var btn = BrandedButton(label, installed == null || hasUpdate, false);
+                btn.VerticalAlignment = VerticalAlignment.Top;
+                btn.IsEnabled = !storeBusy && (installed == null || hasUpdate);
+                btn.Click += async (a, b) => await StoreInstallAsync(entry);
+                Grid.SetColumn(btn, 1); g.Children.Add(btn);
+
+                card.Child = g;
+                storeList.Children.Add(card);
+            }
+        }
+
+        static bool StoreContains(string text, string q) => !string.IsNullOrEmpty(text) && text.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0;
+
+        // Instalar pela loja é o mesmo caminho de sempre: o app lê o manifest de verdade, mostra o que o addon faz e só instala depois do OK
+        async Task StoreInstallAsync(StoreEntry entry)
+        {
+            if (storeBusy) return;
+            storeBusy = true;
+            RenderStore();
+            SetStoreStatus(T.Get("Instalando…"));
+            try
+            {
+                using (var cts = new CancellationTokenSource())
+                {
+                    AddonInstallOutcome o = await AddonInstaller.InstallAsync(entry.Repo ?? entry.Url, AddonConfirm, s => SetStoreStatus(s), cts.Token);
+                    SetStoreStatus(o.Message);
+                    if (o.Changed) AddonsChanged();
+                }
+            }
+            catch (OperationCanceledException) { SetStoreStatus(T.Get("Cancelado.")); }
+            catch (Exception ex)
+            {
+                App.LogError("Instalar addon pela loja", ex);
+                SetStoreStatus(T.Get("Não foi possível instalar: {0}", ex.Message), true);
+            }
+            finally { storeBusy = false; RenderStore(); }
         }
     }
 }

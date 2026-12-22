@@ -20,7 +20,7 @@ namespace AzulGroove
         void AddonsChanged()
         {
             ytSearchLast = null;
-            try { YtSearchSchedule(); RefreshAddonMenus(); ApplyAccent(); RefreshV105Settings(); } catch (Exception ex) { App.LogError("Addons mudaram", ex); }   // ApplyAccent: um addon de temas que entra, sai, liga, desliga ou atualiza pode mudar as cores
+            try { YtSearchSchedule(); RefreshAddonMenus(); ApplyAccent(); RefreshV105Settings(); RefreshStoreTab(); } catch (Exception ex) { App.LogError("Addons mudaram", ex); }   // ApplyAccent: um addon de temas que entra, sai, liga, desliga ou atualiza pode mudar as cores
             try   // idem para um addon de idiomas: o idioma escolhido volta (ou cai para o português) na hora
             {
                 string sig = AddonStore.LanguageSignature();
@@ -43,6 +43,7 @@ namespace AzulGroove
             bool theme = string.Equals(m.Tipo, "temas", StringComparison.OrdinalIgnoreCase);
             bool language = string.Equals(m.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
             bool queueAddon = string.Equals(m.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
+            bool storeAddon = string.Equals(m.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
             sb.Append(program
                 ? "Programa: roda no seu computador, com as mesmas permissões do seu usuário. Instale só de quem você confia."
                 : theme
@@ -51,7 +52,9 @@ namespace AzulGroove
                         ? T.Get("Só idioma: traduz os textos do app; não roda nenhum programa e não acessa a internet.")
                         : queueAddon
                             ? T.Get("Só fila inteligente: traz opções de lote e de pré-carregamento de músicas novas; para buscar e baixar usa os seus outros addons.")
-                            : "Só JSON: não roda nenhum programa; o app apenas consulta os endereços descritos no addon.");
+                            : storeAddon
+                                ? T.Get("Só loja: mostra uma lista de addons para você instalar com um toque (aba Loja em Configurações); não roda nenhum programa. Cada addon da lista ainda pede a sua confirmação.")
+                                : "Só JSON: não roda nenhum programa; o app apenas consulta os endereços descritos no addon.");
             if (m.Permissoes != null && m.Permissoes.Length > 0)
             {
                 sb.Append("\n\nO que ele faz:");
@@ -399,6 +402,7 @@ namespace AzulGroove
                     else if (addon.IsTheme) head.Children.Add(AddonChip(T.Get("Temas"), "#E3C2FF", "#2A9B5CFF"));
                     else if (addon.IsLanguage) head.Children.Add(AddonChip(T.Get("Idioma"), "#FFE2A8", "#26FFB020"));
                     else if (addon.IsQueue) head.Children.Add(AddonChip(T.Get("Fila inteligente"), "#B8F5D2", "#2630D978"));
+                    else if (addon.IsStore) head.Children.Add(AddonChip(T.Get("Loja"), "#FFC9E3", "#26FF5FA8"));
                     else head.Children.Add(AddonChip("JSON", "#9FF0D0", "#2613B58C"));
                     Border offChip = AddonChip(T.Get("Desligado"), "#FFC7A0", "#33FF8A3D");
                     offChip.Visibility = addon.State.Enabled ? Visibility.Collapsed : Visibility.Visible;

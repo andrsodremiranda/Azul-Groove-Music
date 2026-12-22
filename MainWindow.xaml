@@ -524,6 +524,7 @@
                 <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="3" Tag="&#xE8F1;" Content="Biblioteca" Checked="SettingsTab_Checked"/>
                 <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="4" Tag="&#xE770;" Content="Sistema" Checked="SettingsTab_Checked"/>
                 <RadioButton Style="{StaticResource SetTab}" GroupName="settab" Uid="5" Tag="&#xE8B7;" Content="Dados" Checked="SettingsTab_Checked"/>
+                <RadioButton x:Name="SetTabStore" Style="{StaticResource SetTab}" GroupName="settab" Uid="6" Tag="&#xE719;" Content="Loja" Visibility="Collapsed" Checked="SettingsTab_Checked"/>
               </StackPanel>
             </Border>
             <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
@@ -641,6 +642,23 @@
                           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                           <TextBlock Text="Quantas músicas a fila inteligente mantém prontas" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
                           <Button x:Name="PrefSmartAheadBtn" Grid.Column="1" Style="{StaticResource PillBtn}" Content="Músicas à frente: 2" VerticalAlignment="Center" Click="PrefSmartAhead_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Músicas novas na fila" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="Enquanto a música toca, o app procura na internet músicas que você ainda não tem e já deixa algumas prontas na fila antes de a atual acabar. Precisa de um addon que busque e toque músicas." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefNewQ" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefNewQ_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <TextBlock Text="Quantas músicas novas ficam prontas na fila" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                          <Button x:Name="PrefNewAheadBtn" Grid.Column="1" Style="{StaticResource PillBtn}" Content="Músicas novas à frente: 2" VerticalAlignment="Center" Click="PrefNewAhead_Click"/>
                         </Grid>
                       </Border>
                       <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
@@ -772,6 +790,7 @@
                     </StackPanel>
                   </Border>
                 </StackPanel>
+                <StackPanel x:Name="SetPgStore" Visibility="Collapsed"/>
                 <StackPanel x:Name="SetPgData" Visibility="Collapsed">
                   <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
                     <StackPanel>

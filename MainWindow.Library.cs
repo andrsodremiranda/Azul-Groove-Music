@@ -372,7 +372,15 @@ namespace AzulGroove
             AddonHomeUpdate();
         }
 
-        void Card_Click(object s, RoutedEventArgs e) { if (((FrameworkElement)s).DataContext is Item it) Play(it); }
+        // Clique normal toca; Ctrl+clique manda tocar a seguir e Shift+clique põe no fim da fila (sem abrir o menu)
+        void Card_Click(object s, RoutedEventArgs e)
+        {
+            if (!(((FrameworkElement)s).DataContext is Item it)) return;
+            var mods = System.Windows.Input.Keyboard.Modifiers;
+            if ((mods & System.Windows.Input.ModifierKeys.Control) != 0) { AddToQueue(it, true); return; }
+            if ((mods & System.Windows.Input.ModifierKeys.Shift) != 0) { AddToQueue(it, false); return; }
+            Play(it);
+        }
 
         void RefreshQueue()
         {
@@ -380,11 +388,23 @@ namespace AzulGroove
             QueueEmpty.Visibility = queue.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
+        // Faixas que você mandou tocar a seguir: ficam na frente das sugestões da fila inteligente, na ordem em que você pediu
+        readonly HashSet<Item> userNext = new HashSet<Item>();
+
         void AddToQueue(Item item, bool next)
         {
             if (item == null) return;
-            if (next) queue.Insert(0, item);
+            int at = queue.IndexOf(item);
+            if (at >= 0) queue.RemoveAt(at);   // já estava na fila: só muda de lugar, sem duplicar
+            if (next)
+            {
+                int pos = 0;
+                while (pos < queue.Count && userNext.Contains(queue[pos])) pos++;   // depois das outras que você já mandou tocar a seguir
+                queue.Insert(pos, item);
+                userNext.Add(item);
+            }
             else queue.Add(item);
+            SmartNoteChosen(item);   // a fila inteligente aprende com o que você escolhe
             RefreshQueue();
             Toast(next ? "Adicionada para tocar a seguir" : "Adicionada à fila");
         }
@@ -403,13 +423,14 @@ namespace AzulGroove
         void QueueRemove_Click(object s, RoutedEventArgs e)
         {
             var item = QueueItemOf(s);
-            if (item != null) queue.Remove(item);
+            if (item != null) { queue.Remove(item); userNext.Remove(item); }
             RefreshQueue();
         }
 
         void ClearQueue_Click(object s, RoutedEventArgs e)
         {
             queue.Clear();
+            userNext.Clear();
             RefreshQueue();
         }
 

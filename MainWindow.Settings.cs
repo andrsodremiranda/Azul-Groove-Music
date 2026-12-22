@@ -24,6 +24,8 @@ namespace AzulGroove
         public bool GlobalMediaKeys { get; set; } = true;  // teclas de mídia do teclado funcionam mesmo com o app em segundo plano
         public bool LevelVolume { get; set; } = false;     // nivela o volume entre músicas (filtro do VLC; vale após reiniciar)
         public bool SmartQueue { get; set; } = true;       // fila inteligente: a cada troca de música a fila se completa sozinha pelo seu gosto
+        public bool NewInQueue { get; set; } = true;      // a fila procura músicas novas na internet e deixa algumas prontas antes de a atual acabar
+        public int NewAhead { get; set; } = 2;            // quantas músicas novas a fila mantém prontas
         public int SmartAhead { get; set; } = 2;           // quantas músicas à frente a fila inteligente mantém
         public bool AutoInstall { get; set; } = true;      // quando acha versão nova, baixa e instala sozinho em modo silencioso e reinicia o app
         public bool AutoUpdate { get; set; } = true;       // ao abrir o app, procura versão nova nos Releases do GitHub
@@ -127,12 +129,13 @@ namespace AzulGroove
 
         void ShowSettingsTab(int i, bool animate)
         {
-            StackPanel[] pages = { SetPgAppearance, SetPgPlayback, SetPgSmart, SetPgLibrary, SetPgSystem, SetPgData };
+            StackPanel[] pages = { SetPgAppearance, SetPgPlayback, SetPgSmart, SetPgLibrary, SetPgSystem, SetPgData, SetPgStore };
             if (i < 0 || i >= pages.Length) i = 0;
             settingsTab = i;
             for (int k = 0; k < pages.Length; k++) pages[k].Visibility = k == i ? Visibility.Visible : Visibility.Collapsed;
             SettingsScroll?.ScrollToTop();
             if (animate) Anim(pages[i], OpacityProperty, 0, 1, 200);
+            if (i == 6) { BuildStoreUi(); _ = LoadStoreAsync(false); }   // aba Loja (só aparece com um addon de loja ligado)
         }
 
         void RefreshSettingsView()
@@ -146,10 +149,13 @@ namespace AzulGroove
             PrefAutoQueue.IsChecked = prefs.AutoQueueNew;
             PrefSmart.IsChecked = prefs.SmartQueue;
             PrefSmartAheadBtn.Content = T.Get("Músicas à frente: {0}", prefs.SmartAhead);
+            PrefNewQ.IsChecked = prefs.NewInQueue;
+            PrefNewAheadBtn.Content = T.Get("Músicas novas à frente: {0}", prefs.NewAhead);
             PrefTray.IsChecked = prefs.MinimizeToTray;
             PrefYtFolderTxt.Text = T.Get("Pasta dos downloads: {0}", ytFolder);
             PrefStartup.IsChecked = GetAutoStart();
             RefreshV105Settings();
+            RefreshStoreTab();
         }
 
         // Liga/desliga as animações de fundo na hora, respeitando a página e o estado da janela
@@ -312,7 +318,7 @@ namespace AzulGroove
 
         void PrefReset_Click(object s, RoutedEventArgs e)
         {
-            prefs.Animations = true; prefs.MinimizeToTray = true; prefs.ResumePlayback = true; prefs.GlobalMediaKeys = true; prefs.LevelVolume = false; prefs.LightMode = false; prefs.AutoQueueNew = true; prefs.SmartQueue = true; prefs.SmartAhead = 2; prefs.AutoUpdate = true; prefs.AutoInstall = true; prefs.UpdateSkipped = ""; prefs.FadeMs = 0; prefs.Lyrics = true; prefs.Accent = 0; prefs.Theme = "";
+            prefs.Animations = true; prefs.MinimizeToTray = true; prefs.ResumePlayback = true; prefs.GlobalMediaKeys = true; prefs.LevelVolume = false; prefs.LightMode = false; prefs.AutoQueueNew = true; prefs.SmartQueue = true; prefs.SmartAhead = 2; prefs.NewInQueue = true; prefs.NewAhead = 2; prefs.AutoUpdate = true; prefs.AutoInstall = true; prefs.UpdateSkipped = ""; prefs.FadeMs = 0; prefs.Lyrics = true; prefs.Accent = 0; prefs.Theme = "";
             prefs.Save();
             SetAutoStart(false);
             RefreshSettingsView();

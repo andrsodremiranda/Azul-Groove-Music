@@ -2,7 +2,7 @@
 
 Player de música e vídeo para Windows, feito em C# (WPF) com visual azul, **fila inteligente** que aprende com o seu uso e **addons** de música no estilo do Stremio (o app não traz nenhuma fonte online embutida).
 
-> Versão atual: **1.10.0**
+> Versão atual: **1.11.0**
 
 ---
 
@@ -58,6 +58,8 @@ Na fila, passe o mouse numa música sugerida para ver **por que ela foi escolhid
 | `M` `S` `R` `F` | Mudo, aleatório, repetir, tela cheia |
 | `H` ou `Ctrl+D` | Favoritar a música atual |
 | `Ctrl+Q` | Abrir a fila |
+| `Ctrl`+clique numa música | Tocar a seguir |
+| `Shift`+clique numa música | Adicionar ao fim da fila |
 | `Ctrl+L` | Abrir Tocando agora (letra) |
 | `Ctrl+M` | Mini player |
 | `Ctrl+F` | Ir para a busca |
@@ -76,7 +78,7 @@ Requisitos: Windows 10/11 64 bits. O .NET já vem incluso no app.
 
 Ao abrir, o app consulta os [Releases](https://github.com/andrsodremiranda/Azul-Groove-Music/releases) deste repositório. Se houver uma versão mais nova, ele oferece baixar e instalar.
 
-- Ele procura sempre o arquivo `AzulGrooveMusic-Setup*.exe` anexado ao release (por exemplo, `AzulGrooveMusic-Setup-1.10.0.exe`). Use a tag `v1.10.0` no release.
+- Ele procura sempre o arquivo `AzulGrooveMusic-Setup*.exe` anexado ao release (por exemplo, `AzulGrooveMusic-Setup-1.11.0.exe`). Use a tag `v1.11.0` no release.
 - Dá para desligar em **Sobre → Atualizações → Buscar atualizações ao abrir**, ou buscar manualmente pelo botão "Buscar atualizações agora" (menu lateral **Sobre**, que também mostra a versão, os componentes, os créditos e a licença de uso).
 - O download só é aceito se vier deste repositório, e o app confere o hash SHA-256 quando o GitHub o informa.
 

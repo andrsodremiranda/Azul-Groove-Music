@@ -33,7 +33,7 @@ namespace AzulGroove
                 return;
             }
             missingChain = 0;
-            queue.Remove(it);
+            queue.Remove(it); userNext.Remove(it);
             RefreshQueue();
             if (cur != null) cur.IsPlaying = false;
             cur = it; it.IsPlaying = true;
@@ -158,7 +158,8 @@ namespace AzulGroove
         void Step(int d, bool auto = false)
         {
             if (lib.Count == 0) return;
-            if (!auto && d > 0) SmartNoteSkip();   // pulou antes de contar como ouvida: aprende que não gostou
+            if (!auto && d > 0) SmartNoteSkip();   // pulou antes da metade: aprende que não gostou
+            else if (auto && d > 0) SmartNoteFinish();   // a faixa tocou até o fim: aprende que você gosta
             bool ps = stepping, pa = stepAuto; int pd = stepDir; stepping = true; stepAuto = auto; stepDir = d;
             try { StepCore(d, auto); }
             finally { stepping = ps; stepAuto = pa; stepDir = pd; }

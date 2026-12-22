@@ -96,6 +96,27 @@ namespace AzulGroove
         public Dictionary<string, string> Textos { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);   // "texto em português": "tradução"
     }
 
+    // Loja de addons (addons do tipo "loja"): só traz uma lista de addons para instalar com um toque
+    sealed class StoreEntry
+    {
+        public string Id { get; set; }
+        public string Nome { get; set; }
+        public string Descricao { get; set; }
+        public string Autor { get; set; }
+        public string Versao { get; set; }
+        public string Tipo { get; set; }
+        public string Repo { get; set; }                        // usuario/repositorio (último release)
+        public string Url { get; set; }                         // alternativa: link https de um manifest.json (não vale para programa)
+        public string[] Tags { get; set; } = Array.Empty<string>();
+    }
+
+    sealed class StoreSpec
+    {
+        public string Titulo { get; set; }
+        public string Indice { get; set; }                      // link https de um JSON com a lista (opcional)
+        public StoreEntry[] Addons { get; set; } = Array.Empty<StoreEntry>();
+    }
+
     sealed class AddonManifest
     {
         public string Id { get; set; }
@@ -118,6 +139,7 @@ namespace AzulGroove
         public PlatformSpec[] Plataformas { get; set; } = Array.Empty<PlatformSpec>();    // nomes/siglas por endereço, quando o addon entrega faixas de mais de uma plataforma (programa)
         public ThemeSpec[] Temas { get; set; } = Array.Empty<ThemeSpec>();                // temas de cores (tipo "temas")
         public LanguageSpec[] Idiomas { get; set; } = Array.Empty<LanguageSpec>();        // idiomas da interface (tipo "idiomas")
+        public StoreSpec Loja { get; set; }                                               // lista de addons da loja (tipo "loja")
     }
 
     sealed class AddonState
@@ -144,6 +166,7 @@ namespace AzulGroove
         public bool IsTheme => string.Equals(Manifest.Tipo, "temas", StringComparison.OrdinalIgnoreCase);
         public bool IsLanguage => string.Equals(Manifest.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
         public bool IsQueue => string.Equals(Manifest.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
+        public bool IsStore => string.Equals(Manifest.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
         public bool HasCatalogs => IsProgram && Has("catalogo") && Manifest.Catalogos != null && Manifest.Catalogos.Length > 0;
         public bool CanImport => IsProgram && Has("importar") && Manifest.Importar != null;
         public bool HasOptions => (IsProgram || IsQueue) && Manifest.Opcoes != null && Manifest.Opcoes.Length > 0;
@@ -214,7 +237,7 @@ namespace AzulGroove
 
         public bool Has(string acao)
         {
-            if (IsTheme || IsLanguage || IsQueue) return false;   // tema só muda cores, idioma só traduz textos e fila só traz opções: não buscam, não resolvem, não baixam
+            if (IsTheme || IsLanguage || IsQueue || IsStore) return false;   // tema só muda cores, idioma só traduz textos, fila só traz opções e loja só traz uma lista: não buscam, não resolvem, não baixam
             if (!IsProgram) return acao == "buscar" ? Manifest.Buscar != null : acao == "resolver" || acao == "baixar";
             return Manifest.Acoes != null && Manifest.Acoes.Any(a => string.Equals(a, acao, StringComparison.OrdinalIgnoreCase));
         }
@@ -419,6 +442,13 @@ namespace AzulGroove
             }
         }
 
+        // Para a loja: baixa o texto de um link https (limite de tamanho igual ao do manifest)
+        public static Task<string> FetchTextAsync(string url, CancellationToken ct)
+        {
+            if (!(Uri.TryCreate(url, UriKind.Absolute, out Uri u) && u.Scheme == Uri.UriSchemeHttps)) throw new InvalidOperationException("O link precisa ser https.");
+            return GetTextAsync(url, ct);
+        }
+
         static async Task<string> GetTextAsync(string url, CancellationToken ct)
         {
             using (HttpResponseMessage r = await dl.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
@@ -459,8 +489,9 @@ namespace AzulGroove
             bool theme = string.Equals(m.Tipo, "temas", StringComparison.OrdinalIgnoreCase);
             bool language = string.Equals(m.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
             bool queueAddon = string.Equals(m.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
+            bool store = string.Equals(m.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
             ValidateCover(m);
-            if (!program && !json && !theme && !language && !queueAddon) throw new InvalidOperationException("O tipo do addon precisa ser \"programa\", \"json\", \"temas\", \"idiomas\" ou \"fila\".");
+            if (!program && !json && !theme && !language && !queueAddon && !store) throw new InvalidOperationException("O tipo do addon precisa ser \"programa\", \"json\", \"temas\", \"idiomas\", \"fila\" ou \"loja\".");
             if (program)
             {
                 if (!fromRepo) throw new InvalidOperationException("Addons do tipo programa só podem ser instalados pelo link do GitHub (o app confere o hash do arquivo) ou por um arquivo do seu computador (Abrir arquivo).");
@@ -489,6 +520,7 @@ namespace AzulGroove
             else if (theme) ValidateThemes(m);
             else if (language) ValidateLanguages(m);
             else if (queueAddon) ValidateQueue(m);
+            else if (store) ValidateStore(m);
             else
             {
                 JsonSearchSpec s = m.Buscar;
@@ -555,6 +587,18 @@ namespace AzulGroove
         }
 
         // Addon "fila": só traz opções para a fila inteligente (lote e pré-carregamento); o app usa os outros addons para buscar e baixar
+        static void ValidateStore(AddonManifest m)
+        {
+            StoreSpec l = m.Loja;
+            if (l == null) throw new InvalidOperationException("Addon de loja: falta o campo \"loja\".");
+            if (l.Titulo != null && l.Titulo.Length > 60) throw new InvalidOperationException("O título da loja tem no máximo 60 letras.");
+            bool hasIndex = !string.IsNullOrWhiteSpace(l.Indice);
+            if (hasIndex && !(Uri.TryCreate(l.Indice, UriKind.Absolute, out Uri u) && u.Scheme == Uri.UriSchemeHttps)) throw new InvalidOperationException("O link \"indice\" da loja precisa ser https.");
+            if (l.Addons == null) l.Addons = Array.Empty<StoreEntry>();
+            if (l.Addons.Length > 200) throw new InvalidOperationException("A loja lista addons demais (o máximo é 200).");
+            if (l.Addons.Length == 0 && !hasIndex) throw new InvalidOperationException("Addon de loja: coloque pelo menos um item em \"addons\" ou um link em \"indice\".");
+        }
+
         static void ValidateQueue(AddonManifest m)
         {
             if (m.Opcoes == null || m.Opcoes.Length == 0) throw new InvalidOperationException("Addon de fila: falta a lista \"opcoes\".");

@@ -11,3 +11,4 @@
 - Novo: Ctrl+clique numa música manda tocar a seguir e Shift+clique põe no fim da fila, sem abrir o menu
 - Melhoria: Tocar a seguir agora respeita a ordem em que você pediu (a primeira pedida toca primeiro) e passa na frente das sugestões automáticas; se a música já estava na fila, ela só muda de lugar, sem duplicar
 - Melhoria: ao passar o mouse numa música da fila automática, o motivo agora pode ser: você escolheu antes, você costuma ouvir até o fim ou combina com o que você ouviu agora
+- Novo: addons do tipo `loja`. Com um addon de loja ligado, aparece a aba **Loja** em Configurações, com a lista de addons que o próprio addon traz: procurar, ver o que já está instalado ou tem versão nova e instalar com um toque (o app ainda mostra o que o addon faz e pede a sua confirmação). Sem addon de loja, a aba não aparece

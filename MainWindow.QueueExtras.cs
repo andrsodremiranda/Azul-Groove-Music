@@ -19,7 +19,7 @@ namespace AzulGroove
         sealed class QueueExtrasCfg
         {
             public int Batch, BatchMinutes, Preload, Limit, PerArtist;
-            public bool PreloadStream;
+            public bool PreloadStream, Auto;   // Auto = opção do próprio app (sem addon de fila): só deixa o áudio pronto, não baixa nada
         }
 
         DispatcherTimer extrasTimer;
@@ -27,12 +27,12 @@ namespace AzulGroove
         bool batchBusy, preBusy;
         readonly HashSet<Item> extrasPre = new HashSet<Item>();     // faixas que o pré-carregamento colocou na fila
         readonly List<YtResult> prePool = new List<YtResult>();     // músicas novas já escolhidas, esperando a vez
-        DateTime prePoolAt = DateTime.MinValue;
+        DateTime prePoolAt = DateTime.MinValue, preRetryAt = DateTime.MinValue;   // preRetryAt: depois de uma busca sem resultado, espera um pouco antes de tentar de novo
 
         void InitQueueExtras()
         {
             extrasTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-            extrasTimer.Tick += (a, b) => _ = QueueBatchTickAsync();
+            extrasTimer.Tick += (a, b) => { _ = QueueBatchTickAsync(); QueuePreloadCheck(); };   // a cada minuto também repõe as músicas novas da fila
             extrasTimer.Start();
         }
 
@@ -40,7 +40,9 @@ namespace AzulGroove
         QueueExtrasCfg QueueExtrasConfig()
         {
             Addon a = AddonStore.All().FirstOrDefault(x => x.State.Enabled && x.IsQueue);
-            if (a == null) return null;
+            QueueExtrasCfg own = null;
+            if (prefs.NewInQueue) own = new QueueExtrasCfg { Batch = 0, BatchMinutes = 60, Preload = Math.Max(1, Math.Min(10, prefs.NewAhead)), Limit = 200, PerArtist = 2, PreloadStream = true, Auto = true };
+            if (a == null) return own;
             string Raw(string id)
             {
                 OptionSpec o = a.Manifest.Opcoes?.FirstOrDefault(x => x != null && x.Id == id);
@@ -48,7 +50,7 @@ namespace AzulGroove
             }
             int I(string id, int def, int min, int max) =>
                 int.TryParse(Raw(id), NumberStyles.Integer, CultureInfo.InvariantCulture, out int n) ? Math.Max(min, Math.Min(max, n)) : def;
-            return new QueueExtrasCfg
+            var fromAddon = new QueueExtrasCfg
             {
                 Batch = I("lote", 0, 0, 200),
                 BatchMinutes = I("intervalo", 60, 15, 1440),
@@ -57,6 +59,8 @@ namespace AzulGroove
                 PerArtist = I("porartista", 2, 1, 20),
                 PreloadStream = string.Equals(Raw("modo"), "stream", StringComparison.Ordinal)
             };
+            if (fromAddon.Preload <= 0 && own != null) { own.Batch = fromAddon.Batch; own.BatchMinutes = fromAddon.BatchMinutes; own.Limit = fromAddon.Limit; own.PerArtist = fromAddon.PerArtist; return own; }   // addon sem pré-carregar: vale a opção do app
+            return fromAddon;
         }
 
         // O addon que busca músicas novas: baixar = precisa baixar; senão precisa resolver o endereço do áudio
@@ -193,7 +197,7 @@ namespace AzulGroove
             try
             {
                 QueueExtrasCfg cfg = QueueExtrasConfig();
-                if (cfg == null || cfg.Preload <= 0 || preBusy || !prefs.SmartQueue || cur == null || repeat == 2) return;
+                if (cfg == null || cfg.Preload <= 0 || preBusy || !prefs.SmartQueue || cur == null || repeat == 2 || DateTime.UtcNow < preRetryAt) return;
                 extrasPre.RemoveWhere(i => !queue.Contains(i));
                 int need = cfg.Preload - extrasPre.Count;
                 if (need > 0) _ = QueuePreloadAsync(cfg, need);
@@ -214,6 +218,7 @@ namespace AzulGroove
                 {
                     List<YtResult> fresh = await QueueFindNewAsync(a, Math.Max(need * 3, 8), cfg.PerArtist, ct);
                     prePool.Clear(); prePool.AddRange(fresh); prePoolAt = DateTime.UtcNow;
+                    if (fresh.Count == 0) preRetryAt = DateTime.UtcNow.AddMinutes(2);
                 }
                 int added = 0, tries = 0;
                 while (added < need && prePool.Count > 0 && tries++ < need * 4)
@@ -237,7 +242,10 @@ namespace AzulGroove
                     }
                     if (item == null) continue;
                     if (!prefs.SmartQueue || cur == null) break;   // o usuário desligou ou parou enquanto preparava
-                    queue.Add(item); extrasPre.Add(item); added++;
+                    int at = 0;
+                    while (at < queue.Count && userNext.Contains(queue[at])) at++;                  // o que você mandou tocar a seguir vem primeiro
+                    queue.Insert(Math.Min(queue.Count, at + 1 + added * 2), item);                  // as novas entram no meio das sugestões, a primeira logo depois da próxima
+                    extrasPre.Add(item); added++;
                     RefreshQueue();
                 }
                 if (added > 0 && !cfg.PreloadStream) { SyncYtFolderPlaylist(); RefreshSmartPlaylists(); }

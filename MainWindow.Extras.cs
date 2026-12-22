@@ -63,6 +63,7 @@ namespace AzulGroove
             if (!plays.TryGetValue(it.FilePath, out PlayStat st)) plays[it.FilePath] = st = new PlayStat();
             RecordLocalHistory(it);
             st.Count++; st.LastTicks = DateTime.UtcNow.Ticks;
+            smartDirty = true;   // o gosto mudou: a fila inteligente refaz as notas na próxima escolha
             if (st.Hours == null || st.Hours.Length != 24) st.Hours = new int[24];
             st.Hours[DateTime.Now.Hour]++;
             it.SetPlays(st.Count);
