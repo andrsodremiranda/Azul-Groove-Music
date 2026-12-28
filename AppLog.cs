@@ -19,8 +19,41 @@ namespace AzulGroove
         public static readonly string FilePath = Path.Combine(Dir, "azulgroove.log");
         static readonly string FlagFile = Path.Combine(Dir, "session.running");
 
+        [ThreadStatic] static bool inWrite;
+
+        // Registra uma exceção (tipo, mensagem e pilha) no log, com o local onde ela aconteceu
+        public static void Error(string where, Exception ex)
+        {
+            Write("ERRO " + where, ex == null ? "(sem detalhes)" : ex.ToString());
+        }
+
+        // Faz todo Trace.WriteLine do app (os avisos "Could not..." dentro de catch) cair no log em vez de sumir
+        sealed class TraceToLog : TraceListener
+        {
+            public override void Write(string message) { if (!string.IsNullOrWhiteSpace(message)) AppLog.Write("ERRO Trace", message); }
+            public override void WriteLine(string message) { Write(message); }
+        }
+
+        public static void HookTrace()
+        {
+            try { Trace.Listeners.Add(new TraceToLog()); }
+            catch (Exception ex) { Debug.WriteLine("Could not hook trace: " + ex.Message); }
+        }
+
+        public static void OpenFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                Process.Start(new ProcessStartInfo("explorer.exe", "\"" + Dir + "\"") { UseShellExecute = true });
+            }
+            catch (Exception ex) { Write("ERRO LogFolder", ex.ToString()); }
+        }
+
         public static void Write(string category, string message)
         {
+            if (inWrite) return;   // evita laço: falha ao gravar -> Trace -> gravar de novo
+            inWrite = true;
             try
             {
                 lock (gate)
@@ -43,7 +76,8 @@ namespace AzulGroove
                     }
                 }
             }
-            catch (Exception ex) { Trace.WriteLine("Could not write log: " + ex.Message); }
+            catch (Exception ex) { Debug.WriteLine("Could not write log: " + ex.Message); }
+            finally { inWrite = false; }
         }
 
         // Memória, threads e handles do app agora (ajuda a ver se algo está "vazando" antes de travar)

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -68,6 +69,7 @@ namespace AzulGroove
                     if (i == null) continue;
                     bool iHas = !string.IsNullOrEmpty(i.AssetUrl), bHas = best != null && !string.IsNullOrEmpty(best.AssetUrl);
                     if (best == null || (iHas && !bHas) || (iHas == bHas && i.Version > best.Version)) best = i;
+                    if (best != null && !string.IsNullOrEmpty(best.AssetUrl)) break;   // o principal já tem o instalador: não gasta consulta com o outro (o GitHub limita as consultas)
                 }
                 catch (Exception ex) { last = ex; AppLog.Write("Atualização", repo + ": " + ex.Message); }
             }
@@ -75,36 +77,90 @@ namespace AzulGroove
             return best;
         }
 
+        sealed class UpdRateLimitException : Exception
+        {
+            public DateTime? Reset;
+            public UpdRateLimitException(DateTime? reset) : base("GitHub rate limit") { Reset = reset; }
+        }
+
+        static string UpdCachePath(string repo, string ext) =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzulGroove", "update-" + repo.Replace('/', '_') + ext);
+
+        // Consulta o release mais novo. Guarda a resposta e o ETag: perguntar de novo com o ETag volta "304 não mudou",
+        // que NÃO conta no limite de consultas do GitHub. Se o limite já estourou, usa a última resposta guardada.
         async Task<UpdateInfo> UpdFetchRepoAsync(string repo)
         {
-            using (HttpResponseMessage r = await updHttp.GetAsync("https://api.github.com/repos/" + repo + "/releases/latest"))
+            string bodyFile = UpdCachePath(repo, ".json"), etagFile = UpdCachePath(repo, ".etag");
+            string cachedBody = null, etag = null;
+            try
             {
-                if (r.StatusCode == HttpStatusCode.NotFound) return null;   // ainda não há nenhum release
-                r.EnsureSuccessStatusCode();
-                using (JsonDocument doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync()))
+                if (File.Exists(bodyFile) && File.Exists(etagFile)) { cachedBody = File.ReadAllText(bodyFile, Encoding.UTF8); etag = File.ReadAllText(etagFile).Trim(); }
+            }
+            catch (Exception ex) { AppLog.Write("Atualização", "Ler cache: " + ex.Message); cachedBody = null; etag = null; }
+
+            using (var req = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/" + repo + "/releases/latest"))
+            {
+                if (cachedBody != null && !string.IsNullOrEmpty(etag)) req.Headers.TryAddWithoutValidation("If-None-Match", etag);
+                using (HttpResponseMessage r = await updHttp.SendAsync(req))
                 {
-                    JsonElement root = doc.RootElement;
-                    string tag = root.TryGetProperty("tag_name", out JsonElement t) ? t.GetString() : null;
-                    Version v = UpdParse(tag);
-                    if (v == null) return null;
-                    var info = new UpdateInfo { Version = v, Tag = tag, Repo = repo };
-                    if (root.TryGetProperty("body", out JsonElement notes) && notes.ValueKind == JsonValueKind.String) info.Notes = notes.GetString();
-                    if (root.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
+                    string body;
+                    if (r.StatusCode == HttpStatusCode.NotModified && cachedBody != null) body = cachedBody;
+                    else if (r.StatusCode == HttpStatusCode.NotFound)
                     {
-                        foreach (JsonElement a in assets.EnumerateArray())
-                        {
-                            string name = a.TryGetProperty("name", out JsonElement n) ? n.GetString() : null;
-                            if (string.Equals(name, UpdateUrgentFlag, StringComparison.OrdinalIgnoreCase)) { info.Critical = true; continue; }   // arquivo-marca de emergência
-                            if (info.AssetName != null) continue;   // o instalador já foi achado; só falta ver se há o arquivo-marca
-                            if (name == null || !name.StartsWith(UpdateAssetPrefix, StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
-                            info.AssetName = name;
-                            info.AssetUrl = a.TryGetProperty("browser_download_url", out JsonElement u) ? u.GetString() : null;
-                            string digest = a.TryGetProperty("digest", out JsonElement d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
-                            if (digest != null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) info.Sha256 = digest.Substring(7);
-                        }
+                        try { File.Delete(bodyFile); File.Delete(etagFile); } catch { }
+                        return null;   // ainda não há nenhum release
                     }
-                    return info;
+                    else if (r.StatusCode == HttpStatusCode.Forbidden || (int)r.StatusCode == 429)
+                    {
+                        DateTime? reset = null;
+                        if (r.Headers.TryGetValues("x-ratelimit-reset", out IEnumerable<string> vals) && long.TryParse(vals.FirstOrDefault(), out long epoch))
+                            reset = DateTimeOffset.FromUnixTimeSeconds(epoch).LocalDateTime;
+                        AppLog.Write("Atualização", repo + ": limite de consultas do GitHub" + (reset.HasValue ? " (volta às " + reset.Value.ToString("HH:mm") + ")" : string.Empty) + (cachedBody != null ? "; usando a última resposta guardada" : string.Empty));
+                        if (cachedBody == null) throw new UpdRateLimitException(reset);
+                        body = cachedBody;
+                    }
+                    else
+                    {
+                        r.EnsureSuccessStatusCode();
+                        body = await r.Content.ReadAsStringAsync();
+                        try
+                        {
+                            string tag = r.Headers.ETag?.ToString();
+                            Directory.CreateDirectory(Path.GetDirectoryName(bodyFile));
+                            if (!string.IsNullOrEmpty(tag)) { File.WriteAllText(bodyFile, body, new UTF8Encoding(false)); File.WriteAllText(etagFile, tag); }
+                        }
+                        catch (Exception ex) { AppLog.Write("Atualização", "Guardar cache: " + ex.Message); }
+                    }
+                    return UpdParseRelease(repo, body);
                 }
+            }
+        }
+
+        UpdateInfo UpdParseRelease(string repo, string json)
+        {
+            using (JsonDocument doc = JsonDocument.Parse(json))
+            {
+                JsonElement root = doc.RootElement;
+                string tag = root.TryGetProperty("tag_name", out JsonElement t) ? t.GetString() : null;
+                Version v = UpdParse(tag);
+                if (v == null) return null;
+                var info = new UpdateInfo { Version = v, Tag = tag, Repo = repo };
+                if (root.TryGetProperty("body", out JsonElement notes) && notes.ValueKind == JsonValueKind.String) info.Notes = notes.GetString();
+                if (root.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement a in assets.EnumerateArray())
+                    {
+                        string name = a.TryGetProperty("name", out JsonElement n) ? n.GetString() : null;
+                        if (string.Equals(name, UpdateUrgentFlag, StringComparison.OrdinalIgnoreCase)) { info.Critical = true; continue; }   // arquivo-marca de emergência
+                        if (info.AssetName != null) continue;   // o instalador já foi achado; só falta ver se há o arquivo-marca
+                        if (name == null || !name.StartsWith(UpdateAssetPrefix, StringComparison.OrdinalIgnoreCase) || !name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+                        info.AssetName = name;
+                        info.AssetUrl = a.TryGetProperty("browser_download_url", out JsonElement u) ? u.GetString() : null;
+                        string digest = a.TryGetProperty("digest", out JsonElement d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+                        if (digest != null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)) info.Sha256 = digest.Substring(7);
+                    }
+                }
+                return info;
             }
         }
 
@@ -121,9 +177,12 @@ namespace AzulGroove
             catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Auto update check failed: " + ex.Message); }
         }
 
+        DateTime updLastEnd = DateTime.MinValue;
+
         async Task UpdateCheckAsync(bool manual)
         {
             if (updBusy) return;
+            if (manual && (DateTime.UtcNow - updLastEnd).TotalSeconds < 5) return;   // vários cliques seguidos não viram várias consultas
             updBusy = true;
             UpdCleanup();
             try
@@ -159,9 +218,31 @@ namespace AzulGroove
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine("Update check failed: " + ex.Message);
-                if (manual) { SetUpdStatus("Não foi possível buscar atualizações (sem internet?)."); Toast("Não foi possível buscar atualizações"); }
+                AppLog.Write("Atualização", "Falha ao buscar atualizações: " + ex.GetType().Name + ": " + ex.Message);
+                if (manual) { SetUpdStatus(UpdErrorText(ex)); Toast("Não foi possível buscar atualizações"); }
             }
-            finally { updBusy = false; }
+            finally { updBusy = false; updLastEnd = DateTime.UtcNow; }
+        }
+
+        // Diz o motivo de verdade, em vez de sempre culpar a internet (o GitHub limita consultas sem login, por exemplo)
+        static string UpdErrorText(Exception ex)
+        {
+            for (Exception e = ex; e != null; e = e.InnerException)
+            {
+                if (e is UpdRateLimitException rl)
+                    return rl.Reset.HasValue
+                        ? T.Get("O GitHub limitou as consultas por agora. Tente de novo depois das {0}.", rl.Reset.Value.ToString("HH:mm"))
+                        : "O GitHub limitou as consultas por agora (muitas buscas seguidas). Tente de novo em alguns minutos.";
+                if (e is HttpRequestException h && h.StatusCode.HasValue)
+                {
+                    int code = (int)h.StatusCode.Value;
+                    if (code == 403 || code == 429) return "O GitHub limitou as consultas por agora (muitas buscas seguidas). Tente de novo em alguns minutos.";
+                    return "O GitHub respondeu com erro (" + code + "). Tente de novo mais tarde.";
+                }
+                if (e is System.Security.Authentication.AuthenticationException) return "Falha na conexão segura com o GitHub. Confira a data e a hora do Windows e se o antivírus não está bloqueando.";
+                if (e is TaskCanceledException || e is TimeoutException) return "A consulta ao GitHub demorou demais. Confira a conexão e tente de novo.";
+            }
+            return "Sem conexão com o GitHub. Confira a internet, o firewall ou o antivírus. Os detalhes ficam em %AppData%\\AzulGroove\\logs.";
         }
 
         string updPromptedTag;

@@ -144,13 +144,13 @@ namespace AzulGroove
                     if (m.Success) set.Add(m.Groups[1].Value);
                 }
             }
-            catch { }
+            catch (Exception exc) { AppLog.Write("ERRO Idiomas", exc.Message); }
             try
             {
                 if (Directory.Exists(Dir))
                     foreach (var f in Directory.GetFiles(Dir, "*.json")) { var n = Path.GetFileName(f); if (FileName.IsMatch(n)) set.Add(n.Substring(0, n.Length - 5)); }
             }
-            catch { }
+            catch (Exception exc) { AppLog.Write("ERRO Idiomas", exc.Message); }
             foreach (var c in AddonCodes()) set.Add(c);   // idiomas de addons do tipo "idiomas"
             set.Remove(BaseLang);
             var order = new[] { "en", "es" };
@@ -158,6 +158,25 @@ namespace AzulGroove
             list.AddRange(order.Where(set.Contains));
             list.AddRange(set.Where(c => !order.Contains(c)).OrderBy(c => c, StringComparer.Ordinal));
             return list;
+        }
+
+        // De onde vem o idioma (para o menu de idiomas): "Padrão", "Do app", "Baixado" ou "Addon"
+        public static string SourceOf(string code)
+        {
+            code = Normalize(code);
+            if (code == BaseLang) return "Padrão";
+            if (ReadEmbedded(code) != null) return "Do app";
+            if (ReadDisk(code) != null) return "Baixado";
+            return AddonCodes().Contains(code) ? "Addon" : string.Empty;
+        }
+
+        // Quantas frases o idioma traduz
+        public static int StringCount(string code)
+        {
+            code = Normalize(code);
+            if (code == BaseLang) return 0;
+            var map = Resolve(code);
+            return map == null ? 0 : map.Count(kv => !kv.Key.StartsWith("_") && !string.IsNullOrEmpty(kv.Value));
         }
 
         public static string NameOf(string code)

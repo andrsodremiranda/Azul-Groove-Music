@@ -5,8 +5,10 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media;
+using System.ComponentModel;
 
 namespace AzulGroove
 {
@@ -25,8 +27,10 @@ namespace AzulGroove
     }
 
     // Linha da lista do histórico
-    sealed class HistRow
+    sealed class HistRow : INotifyPropertyChanged
     {
+        public event PropertyChangedEventHandler PropertyChanged;
+        ImageSource localThumb;
         public HistoryEntry E;
         public YtResult R;     // faixa da internet (dá a miniatura e o estado do ♥)
         public Item Local;     // faixa da biblioteca
@@ -36,8 +40,32 @@ namespace AzulGroove
         public string Subtitle => string.Join("  ·  ", new[] { E.Artist, R != null ? R.SourceLabel : T.Get("Biblioteca"), E.Duration }.Where(x => !string.IsNullOrWhiteSpace(x)));
         public string TimeText => new DateTime(E.Ticks, DateTimeKind.Utc).ToLocalTime().ToString("HH:mm");
         public Visibility HeaderVisibility => string.IsNullOrEmpty(DayHeader) ? Visibility.Collapsed : Visibility.Visible;
-        public ImageSource Thumb => R?.Thumb;
-        public string ThumbGlyph => R == null ? "♪" : R.ThumbGlyph;
+        public ImageSource Thumb => R != null ? R.Thumb : localThumb;
+        public string ThumbGlyph => R != null ? R.ThumbGlyph : localThumb != null ? string.Empty : "♪";
+
+        // Faixa da biblioteca: carrega a capa fora da tela (a guardada em capas\ ou a de dentro do arquivo) e avisa a lista quando chegar
+        public void LoadLocalThumb(System.Windows.Threading.Dispatcher ui)
+        {
+            Item it = Local;
+            if (it == null) return;
+            Task.Run(() =>
+            {
+                ImageSource src = null;
+                try
+                {
+                    src = CoverStore.Load(it.FilePath);
+                    if (src == null && it.Art is ImageBrush ib) src = ib.ImageSource;
+                }
+                catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Histórico: capa: " + ex.Message); }
+                if (src == null || !src.IsFrozen) return;
+                ui.BeginInvoke(new Action(() =>
+                {
+                    localThumb = src;
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Thumb)));
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ThumbGlyph)));
+                }));
+            });
+        }
     }
 
     // Histórico de reprodução: o que você ouviu e quando, inclusive as músicas da internet que só toca ("Ouvir"), sem baixar
@@ -88,11 +116,28 @@ namespace AzulGroove
         void RecordLocalHistory(Item it)
         {
             if (it == null) return;
+            SnapshotVideoCover(it);
             AddHistory(new HistoryEntry
             {
                 Key = it.FilePath, Local = true, Source = "local", Title = it.Name, Artist = it.Artist,
                 Duration = it.Duration.TotalSeconds > 0 ? FormatSecs((long)it.Duration.TotalSeconds) : string.Empty
             });
+        }
+
+        // Vídeo sem capa: tira uma imagem do próprio vídeo que está tocando e guarda em capas\ (aparece no Histórico e na biblioteca)
+        void SnapshotVideoCover(Item it)
+        {
+            try
+            {
+                if (it == null || !it.IsVideo || _mp == null || !ReferenceEquals(cur, it) || CoverStore.Has(it.FilePath)) return;
+                if (!_mp.TakeSnapshot(0, CoverStore.SnapshotPath(it.FilePath), 320, 0)) return;
+                _ = Task.Delay(1500).ContinueWith(_ => UI(() =>
+                {
+                    it.ReloadArt();
+                    if (page == 12 && dataTab == 0) RefreshHistoryView();
+                }), TaskScheduler.Default);
+            }
+            catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Capa do vídeo: " + ex.Message); }
         }
 
         // Chamado pelo tempo do player quando a faixa da internet passa de 30 s
@@ -143,6 +188,7 @@ namespace AzulGroove
                     if (when.Date != lastDay) { row.DayHeader = HistDayText(when); lastDay = when.Date; }
                     row.LikeGlyph = (h.Local ? favs.Contains(h.Key) : onlineLikes.ContainsKey(h.Key)) ? "♥" : "♡";
                     histRows.Add(row);
+                    row.LoadLocalThumb(Dispatcher);
                 }
                 HistEmpty.Visibility = histRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
                 HistSub.Text = T.Get("{0} reproduções nos últimos 7 dias, da mais recente para a mais antiga", history.Count);

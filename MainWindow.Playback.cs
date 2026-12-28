@@ -118,6 +118,7 @@ namespace AzulGroove
             }
             UpdateTrayText();
             LoadLyrics(cur); UpdateFavBtn(); UpdateMini();
+            AddonTrackChanged();   // eventos para addons (v1.12.0)
         }
 
         // A capa vem do arquivo (TagLib) e antes era lida aqui, na thread da tela, a cada troca de faixa: a música só começava depois disso.
@@ -138,17 +139,20 @@ namespace AzulGroove
 
         void SetPlayState(bool pl)
         {
+            bool wasPlaying = isPlaying;
             isPlaying = pl;
             PlayBtn.Content = pl ? "\uE769" : "\uE768";
             Spin(ringSb, ref ringOn, pl); Spin(discSb, ref discOn, pl); UpdateViz();
             if (!pl) UpdateTimeUi();
             SyncTimer(); UpdateMini();
+            AddonPlayStateChanged(wasPlaying, pl);   // eventos para addons (v1.12.0)
         }
 
         // O timer de 200 ms só roda com a janela visível e a mídia tocando (ou arrastando a barra)
         void SyncTimer()
         {
             if (timer == null) return;
+            if (IsVisible) AutoPlaylistsWake();
             bool need = _mp != null && IsVisible && (isPlaying || dragging);
             if (need != timer.IsEnabled) timer.IsEnabled = need;
         }

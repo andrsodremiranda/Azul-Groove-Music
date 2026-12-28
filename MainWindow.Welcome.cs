@@ -23,6 +23,27 @@ namespace AzulGroove
         {
             new ChangeEntry
             {
+                Version = "1.12.0",
+                Title = "Addons com mais poder: eventos, páginas e permissões",
+                Items = new[]
+                {
+                    "Novo: permissões nos addons. O manifest agora pode declarar o que usa em \"usa\" (eventos, internet, links). O app só libera o que o addon declarou e mostra tudo isso na tela de confirmação, antes de instalar",
+                    "Novo: eventos para addons programa. O addon recebe o que você está ouvindo (título, artista, álbum, duração e posição, nunca o caminho do arquivo) quando a música muda, pausa, retoma ou termina. Serve para integrações como Discord ou Last.fm. É preciso declarar a permissão eventos e a ação evento",
+                    "Novo: addons do tipo página. O addon descreve uma página em JSON (títulos, textos, botões, links e listas) e o app desenha como uma aba nova em Configurações, sem precisar de programa nem de mudança no app. As listas podem vir de um link https (permissão internet) e os botões podem buscar uma música ou abrir um link (permissão links, sempre com a sua confirmação)",
+                    "Novo: addons de loja ganharam a aba Loja em Configurações, com busca e botão de instalar ou atualizar para cada addon da lista",
+                    "Novo: o campo appMin no manifest. Se o addon pede uma versão do app mais nova que a sua, o app explica em vez de falhar",
+                    "Melhoria: o seletor de cores e temas ficou mais bonito, com pré-visualização do fundo de cada tema, busca, marca no tema atual e botão Voltar ao padrão",
+                    "Novo: menu de idiomas. Em vez de trocar de idioma a cada clique, agora abre uma lista com o idioma atual marcado, a opção Automático (idioma do Windows), a origem de cada idioma e o botão Atualizar idiomas",
+                    "Novo: playlists automáticas pelo seu uso. O app cria e mantém sozinho o Mix da sua semana, playlists do seu momento do dia, Mais de cada um dos seus 3 artistas favoritos e Descobertas (músicas dos seus artistas que você ainda não ouviu). Dá para ligar ou desligar tudo, ou cada tipo, em Configurações → Biblioteca ou pelo botão na página Playlists",
+                    "Novo: permissão \"controle\". Um addon que a declarar (e que você aceitar na confirmação) pode controlar o player e o app: tocar, pausar, próxima, anterior, volume, mudo, pular, posição, aleatório, repetir, favoritar, buscar e abrir o mini player",
+                    "Novo: addons programa dão comandos em resposta aos eventos (por exemplo, pausar quando você sai da mesa ou favoritar uma música sozinho), com limite de 10 comandos a cada 10 segundos por addon",
+                    "Novo: blocos \"comando\" nas páginas dos addons: botões que controlam o app e só rodam quando você clica",
+                    "Novo: permissão \"avisos\". O addon programa pode mostrar um aviso curto na tela do app, com o nome dele na frente",
+                    "Novo: as capas dos vídeos e das músicas baixadas agora ficam salvas e aparecem no Histórico, na biblioteca e no player. Vídeos sem capa ganham uma imagem tirada do próprio vídeo",
+                }
+            },
+            new ChangeEntry
+            {
                 Version = "1.11.0",
                 Title = "Fila inteligente mais esperta e rápida",
                 Items = new[]
@@ -348,6 +369,8 @@ namespace AzulGroove
         }
 
         // Guias do Sobre: troca entre Atualizações, Novidades e Créditos
+        void OpenLogs_Click(object s, RoutedEventArgs e) { AppLog.OpenFolder(); }
+
         void AboutTab_Click(object s, RoutedEventArgs e)
         {
             try

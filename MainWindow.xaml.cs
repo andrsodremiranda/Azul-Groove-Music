@@ -160,10 +160,24 @@ namespace AzulGroove
             }
         }
 
+        // Capa da faixa: a de dentro do arquivo; se não tiver (vídeos e áudios baixados), a que foi guardada em capas\ (CoverStore)
         Brush LoadArtwork()
         {
             if (IsStream) return LoadRemoteArt();
-            if (IsVideo) return null;
+            Brush embedded = IsVideo ? null : LoadEmbeddedArtwork();
+            return embedded ?? CoverStore.LoadBrush(FilePath);
+        }
+
+        // Chamado quando uma capa nova foi guardada: esquece a imagem padrão e deixa a lista pedir de novo
+        public void ReloadArt()
+        {
+            lock (artCache) artCache.Remove(FilePath);
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Art)));
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(ArtGlyph)));
+        }
+
+        Brush LoadEmbeddedArtwork()
+        {
             try
             {
                 using (var media = TagLib.File.Create(FilePath))
@@ -397,6 +411,7 @@ namespace AzulGroove
 
         async void Window_Loaded(object s, RoutedEventArgs e)
         {
+            ContentRendered += (a, b) => LogPerf();   // anota no log quanto tempo levou para abrir e quanta memória usa
             try { await StartupAsync(); }
             catch (Exception ex)
             {
@@ -501,7 +516,7 @@ namespace AzulGroove
             _mp.Playing += (a, b) => UI(() => { if (pendingSeek >= 0) { _mp.Time = pendingSeek; pendingSeek = -1; } ApplySpeed(); ApplyVolume(); SetPlayState(true); });
             _mp.Paused += (a, b) => UI(() => { SetPlayState(false); SaveSettings(true); });
             _mp.Stopped += (a, b) => UI(() => SetPlayState(false));
-            _mp.EndReached += (a, b) => UI(() => Step(1, true));
+            _mp.EndReached += (a, b) => UI(() => { AddonTrackEnded(); Step(1, true); });
             _mp.EncounteredError += (a, b) => UI(() => NowTitle.Text = T.Get("Não foi possível reproduzir este arquivo"));
             if (vpanel != null && vpanel.IsHandleCreated) _mp.Hwnd = vpanel.Handle;
             InitializeAudioOptions();

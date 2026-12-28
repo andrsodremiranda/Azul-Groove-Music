@@ -400,7 +400,19 @@ namespace AzulGroove
             catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Notify failed: " + ex.Message); Toast(text); }
         }
 
-        static string SmartNorm(string s) => Regex.Replace((s ?? string.Empty).ToLowerInvariant(), @"[^\p{L}\p{N}]+", string.Empty);
+        static readonly Regex SmartNormRx = new Regex(@"[^\p{L}\p{N}]+", RegexOptions.Compiled);
+        static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> smartNormCache = new System.Collections.Concurrent.ConcurrentDictionary<string, string>();
+
+        // Mesmo texto, sem acento de pontuação e em minúsculas. Guarda os resultados: os artistas se repetem muito (milhares de faixas, poucas centenas de artistas)
+        static string SmartNorm(string s)
+        {
+            if (string.IsNullOrEmpty(s)) return string.Empty;
+            if (smartNormCache.TryGetValue(s, out string hit)) return hit;
+            string r = SmartNormRx.Replace(s.ToLowerInvariant(), string.Empty);
+            if (smartNormCache.Count > 20000) smartNormCache.Clear();   // limite: nunca cresce sem parar
+            smartNormCache[s] = r;
+            return r;
+        }
 
         // ---------- Configurações ----------
         static readonly int[] SmartAheadSteps = { 1, 2, 3, 5 };

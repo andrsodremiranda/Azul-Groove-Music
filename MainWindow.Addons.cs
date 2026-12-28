@@ -20,7 +20,7 @@ namespace AzulGroove
         void AddonsChanged()
         {
             ytSearchLast = null;
-            try { YtSearchSchedule(); RefreshAddonMenus(); ApplyAccent(); RefreshV105Settings(); RefreshStoreTab(); } catch (Exception ex) { App.LogError("Addons mudaram", ex); }   // ApplyAccent: um addon de temas que entra, sai, liga, desliga ou atualiza pode mudar as cores
+            try { YtSearchSchedule(); RefreshAddonMenus(); ApplyAccent(); RefreshV105Settings(); RefreshStoreTab(); RefreshPageTabs(); } catch (Exception ex) { App.LogError("Addons mudaram", ex); }   // ApplyAccent: um addon de temas que entra, sai, liga, desliga ou atualiza pode mudar as cores
             try   // idem para um addon de idiomas: o idioma escolhido volta (ou cai para o português) na hora
             {
                 string sig = AddonStore.LanguageSignature();
@@ -44,6 +44,7 @@ namespace AzulGroove
             bool language = string.Equals(m.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
             bool queueAddon = string.Equals(m.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
             bool storeAddon = string.Equals(m.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
+            bool pageAddon = string.Equals(m.Tipo, "pagina", StringComparison.OrdinalIgnoreCase);
             sb.Append(program
                 ? "Programa: roda no seu computador, com as mesmas permissões do seu usuário. Instale só de quem você confia."
                 : theme
@@ -52,9 +53,17 @@ namespace AzulGroove
                         ? T.Get("Só idioma: traduz os textos do app; não roda nenhum programa e não acessa a internet.")
                         : queueAddon
                             ? T.Get("Só fila inteligente: traz opções de lote e de pré-carregamento de músicas novas; para buscar e baixar usa os seus outros addons.")
-                            : storeAddon
+                            : pageAddon
+                                ? T.Get("Só página: mostra uma página em Configurações com textos, botões e listas; não roda nenhum programa. Links só abrem se você clicar e confirmar.")
+                                : storeAddon
                                 ? T.Get("Só loja: mostra uma lista de addons para você instalar com um toque (aba Loja em Configurações); não roda nenhum programa. Cada addon da lista ainda pede a sua confirmação.")
                                 : "Só JSON: não roda nenhum programa; o app apenas consulta os endereços descritos no addon.");
+            if (m.Usa != null && m.Usa.Length > 0)
+            {
+                sb.Append("\n\nPermissões que ele pede:");
+                foreach (string u in m.Usa.Take(5)) sb.Append("\n• ").Append(AddonPerms.Describe(u));
+                if (m.Eventos != null && m.Eventos.Length > 0) sb.Append("\n   (eventos: ").Append(string.Join(", ", m.Eventos.Take(4))).Append(')');
+            }
             if (m.Permissoes != null && m.Permissoes.Length > 0)
             {
                 sb.Append("\n\nO que ele faz:");
@@ -323,10 +332,13 @@ namespace AzulGroove
 
             var install = BrandedButton(T.Get("Instalar"), true, false);
             var openFile = BrandedButton(T.Get("Abrir arquivo…"), false, false);
-            openFile.ToolTip = T.Get("Escolha o manifest.json de um addon que está no seu computador (se for do tipo programa, o .exe fica na mesma pasta)");
+            openFile.ToolTip = T.Get("Escolha o .exe e o .json do addon juntos (ou só um deles, ou um .zip). O outro arquivo é procurado na mesma pasta.");
             openFile.Margin = new Thickness(0, 0, 10, 0);
             var installRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
-            installRow.Children.Add(openFile); installRow.Children.Add(install);
+            var openDrop = BrandedButton(T.Get("Abrir pasta"), false, false);
+            openDrop.ToolTip = T.Get("Abre a pasta onde você solta o .exe e o .json do addon (ou um .zip). Quando você voltar para esta janela, o app instala sozinho.");
+            openDrop.Margin = new Thickness(0, 0, 10, 0);
+            installRow.Children.Add(openDrop); installRow.Children.Add(openFile); installRow.Children.Add(install);
             ic.Children.Add(installRow);
 
             var status = new TextBlock { FontSize = 12.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
@@ -358,7 +370,7 @@ namespace AzulGroove
             bool busy = false;
             CancellationTokenSource cts = null;
             win.Closing += (a, b) => { if (busy) b.Cancel = true; };
-            void SetBusy(bool v) { busy = v; closeX.IsEnabled = !v; install.IsEnabled = !v; openFile.IsEnabled = !v; input.IsEnabled = !v; }
+            void SetBusy(bool v) { busy = v; closeX.IsEnabled = !v; install.IsEnabled = !v; openFile.IsEnabled = !v; openDrop.IsEnabled = !v; input.IsEnabled = !v; }
 
             void Refresh()
             {
@@ -402,6 +414,7 @@ namespace AzulGroove
                     else if (addon.IsTheme) head.Children.Add(AddonChip(T.Get("Temas"), "#E3C2FF", "#2A9B5CFF"));
                     else if (addon.IsLanguage) head.Children.Add(AddonChip(T.Get("Idioma"), "#FFE2A8", "#26FFB020"));
                     else if (addon.IsQueue) head.Children.Add(AddonChip(T.Get("Fila inteligente"), "#B8F5D2", "#2630D978"));
+                    else if (addon.IsPage) head.Children.Add(AddonChip(T.Get("Página"), "#FFE2A8", "#26FFB020"));
                     else if (addon.IsStore) head.Children.Add(AddonChip(T.Get("Loja"), "#FFC9E3", "#26FF5FA8"));
                     else head.Children.Add(AddonChip("JSON", "#9FF0D0", "#2613B58C"));
                     Border offChip = AddonChip(T.Get("Desligado"), "#FFC7A0", "#33FF8A3D");
@@ -468,7 +481,13 @@ namespace AzulGroove
                     SetStatus(T.Get("Instalando…"));
                     AddonInstallOutcome o = await AddonInstaller.InstallAsync(text, AddonConfirm, s => SetStatus(s), cts.Token);
                     SetStatus(o.Message);
-                    if (o.Changed) { input.Text = string.Empty; AddonsChanged(); }
+                    if (o.Changed)
+                    {
+                        input.Text = string.Empty; AddonsChanged();
+                        if (string.Equals(text, AddonInstaller.DropDir, StringComparison.OrdinalIgnoreCase))   // já instalou: esvazia a pasta de soltar
+                            foreach (string f in Directory.GetFiles(AddonInstaller.DropDir))
+                                try { File.Delete(f); } catch (Exception ex) { AppLog.Write("ERRO Addons", "Limpar a pasta de addons: " + ex.Message); }
+                    }
                 }
                 catch (OperationCanceledException) { SetStatus(T.Get("Cancelado.")); }
                 catch (Exception ex)
@@ -484,12 +503,44 @@ namespace AzulGroove
             {
                 var dlg = new Microsoft.Win32.OpenFileDialog
                 {
-                    Title = T.Get("Escolha o manifest.json do addon"),
-                    Filter = T.Get("Addon (manifest.json)") + "|*.json|" + T.Get("Todos os arquivos") + "|*.*",
-                    CheckFileExists = true
+                    Title = T.Get("Escolha o .exe e o .json do addon (pode marcar os dois juntos)"),
+                    Filter = T.Get("Addon (.json, .exe, .zip)") + "|*.json;*.exe;*.zip|" + T.Get("Todos os arquivos") + "|*.*",
+                    CheckFileExists = true, Multiselect = true
                 };
-                if (dlg.ShowDialog(win) != true) return;
-                await RunInstall(dlg.FileName);   // o mesmo caminho do botão Instalar: mostra o que o addon faz e pede a confirmação
+                if (dlg.ShowDialog(win) != true || dlg.FileNames.Length == 0) return;
+                // com vários arquivos marcados, vale o .json (o .exe é achado na mesma pasta); só o .exe também funciona
+                string pick = dlg.FileNames.FirstOrDefault(f => f.EndsWith(".json", StringComparison.OrdinalIgnoreCase)) ?? dlg.FileNames[0];
+                await RunInstall(pick);   // o mesmo caminho do botão Instalar: mostra o que o addon faz e pede a confirmação
+            };
+
+            openDrop.Click += (a, b) =>
+            {
+                try
+                {
+                    Directory.CreateDirectory(AddonInstaller.DropDir);
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", "\"" + AddonInstaller.DropDir + "\"") { UseShellExecute = true });
+                    SetStatus(T.Get("Solte aqui o .exe e o .json do addon (ou um .zip) e volte para esta janela: o app instala sozinho."));
+                }
+                catch (Exception ex) { App.LogError("Abrir pasta de addons", ex); SetStatus(T.Get("Não foi possível abrir a pasta: {0}", ex.Message), true); }
+            };
+
+            // Ao voltar para a janela, instala o que foi solto na pasta (uma vez por conteúdo: se você cancelar, não pergunta de novo)
+            string lastDropSig = null;
+            win.Activated += async (a, b) =>
+            {
+                if (busy) return;
+                try
+                {
+                    if (!Directory.Exists(AddonInstaller.DropDir)) return;
+                    var files = new DirectoryInfo(AddonInstaller.DropDir).GetFiles().Where(f => f.Extension.Equals(".json", StringComparison.OrdinalIgnoreCase)
+                        || f.Extension.Equals(".exe", StringComparison.OrdinalIgnoreCase) || f.Extension.Equals(".zip", StringComparison.OrdinalIgnoreCase)).OrderBy(f => f.Name).ToList();
+                    if (files.Count == 0) { lastDropSig = null; return; }
+                    string sig = string.Join("|", files.Select(f => f.Name + ":" + f.Length + ":" + f.LastWriteTimeUtc.Ticks));
+                    if (sig == lastDropSig) return;
+                    lastDropSig = sig;
+                    await RunInstall(AddonInstaller.DropDir);
+                }
+                catch (Exception ex) { App.LogError("Pasta de addons", ex); }
             };
             Refresh();
             win.ShowDialog();
@@ -518,7 +569,7 @@ namespace AzulGroove
                 r.State = "Buscando o áudio...";
                 direct = await AddonRunner.ResolveAsync(a, r.Url, r.Id, ytDlCts.Token);
                 if (!string.IsNullOrEmpty(direct))
-                    lock (ytStreamCache) ytStreamCache[r.Key] = new YtStreamHit { Url = direct, At = DateTime.UtcNow };
+                    StreamCachePut(r.Key, direct);
             }
             if (string.IsNullOrEmpty(direct))
             {
@@ -558,6 +609,7 @@ namespace AzulGroove
 
             if (path != null)
             {
+                if (!string.IsNullOrEmpty(r.Cover)) await CoverStore.SaveFromUrlAsync(path, r.Cover);   // a capa fica guardada (vídeos e áudios sem capa no arquivo)
                 await AddPathsAsync(new[] { path }, false);
                 SyncYtFolderPlaylist();
                 r.State = "Baixada ✓";
@@ -609,7 +661,7 @@ namespace AzulGroove
                 {
                     Toast("Abrindo a música da internet…");
                     direct = await AddonRunner.ResolveAsync(a, it.FilePath, like?.Id, ytDlCts.Token);
-                    if (!string.IsNullOrEmpty(direct)) lock (ytStreamCache) ytStreamCache[it.FilePath] = new YtStreamHit { Url = direct, At = DateTime.UtcNow };
+                    if (!string.IsNullOrEmpty(direct)) StreamCachePut(it.FilePath, direct);
                 }
                 if (gen != ytListenGen) return;
                 queue.Remove(it); RefreshQueue();

@@ -376,6 +376,7 @@
               </StackPanel>
               <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,0,0">
                 <Button x:Name="PlAutoBtn" Style="{StaticResource PillBtn}" Content="Música automática: ligada" ToolTip="Liga ou desliga a fila inteligente (escolhe e baixa músicas pelo seu gosto)" Click="PlAuto_Click" Margin="0,0,10,0"/>
+                <Button x:Name="PlAutoPlBtn" Style="{StaticResource PillBtn}" Content="Playlists por uso: ligadas" ToolTip="Cria playlists sozinha pelo que você mais ouve: mix da semana, momento do dia, seus artistas e descobertas" Click="PlAutoPl_Click" Margin="0,0,10,0"/>
                 <Button Style="{StaticResource PillBtn}" Content="Importar .m3u" ToolTip="Cria uma playlist a partir de um arquivo .m3u / .m3u8" Click="ImportPlaylist_Click" Margin="0,0,10,0"/>
                 <Button Style="{StaticResource PillBtn}" Content="Exportar .m3u" ToolTip="Salva a playlist selecionada como arquivo .m3u (backup)" Click="ExportPlaylist_Click" Margin="0,0,10,0"/>
                 <Button Style="{StaticResource PillBtn}" Content="Salvar fila como playlist" Click="SaveQueue_Click"/>
@@ -567,7 +568,7 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                           <TextBlock Text="Idioma" FontSize="14" FontWeight="SemiBold"/>
-                          <TextBlock Text="Clique para trocar de idioma. As traduções novas são baixadas do GitHub ao abrir o app (usa a internet)." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          <TextBlock Text="Escolha o idioma do app em uma lista. As traduções novas são baixadas do GitHub ao abrir o app (usa a internet)." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                           <Button x:Name="PrefLangBtn" Style="{StaticResource PillBtn}" Content="Português" Click="PrefLang_Click"/>
@@ -690,6 +691,61 @@
                       </Border>
                     </StackPanel>
                   </Border>
+                  <TextBlock Text="Playlists automáticas" Style="{StaticResource SetSection}"/>
+                  <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
+                    <StackPanel>
+                      <Border Padding="18,14" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Criar playlists pelo seu uso" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="O app cria e mantém sozinho playlists com as músicas da sua biblioteca, conforme o que você mais ouve. Elas aparecem na página Playlists com ★ e se atualizam sozinhas. Tudo é calculado só neste computador." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefAutoPl" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefAutoPl_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="34,12,18,12" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Mix da sua semana" FontSize="13.5" FontWeight="SemiBold"/>
+                            <TextBlock Text="As músicas que você mais ouviu nos últimos 7 dias." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefAutoPlWeek" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefAutoPlKind_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="34,12,18,12" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Seu momento do dia" FontSize="13.5" FontWeight="SemiBold"/>
+                            <TextBlock Text="Playlists dos horários em que você mais ouve (manhã, tarde, noite ou madrugada)." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefAutoPlDay" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefAutoPlKind_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="34,12,18,12" BorderBrush="#1478AAFF" BorderThickness="0,0,0,1">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Seus artistas" FontSize="13.5" FontWeight="SemiBold"/>
+                            <TextBlock Text="Uma playlist para cada um dos seus 3 artistas mais ouvidos." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefAutoPlArtists" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefAutoPlKind_Click"/>
+                        </Grid>
+                      </Border>
+                      <Border Padding="34,12,18,12">
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock Text="Descobertas para você" FontSize="13.5" FontWeight="SemiBold"/>
+                            <TextBlock Text="Músicas dos seus artistas favoritos que você ainda não ouviu." FontSize="12" Foreground="{StaticResource Mute}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                          </StackPanel>
+                          <CheckBox x:Name="PrefAutoPlDiscover" Grid.Column="1" Style="{StaticResource Toggle}" Click="PrefAutoPlKind_Click"/>
+                        </Grid>
+                      </Border>
+                    </StackPanel>
+                  </Border>
                   <TextBlock Text="Addons" Style="{StaticResource SetSection}"/>
                   <Border Style="{StaticResource SetCard}" Margin="0,0,0,10">
                     <Border Padding="18,14">
@@ -791,6 +847,7 @@
                   </Border>
                 </StackPanel>
                 <StackPanel x:Name="SetPgStore" Visibility="Collapsed"/>
+                <StackPanel x:Name="SetPgAddonPage" Visibility="Collapsed"/>
                 <StackPanel x:Name="SetPgData" Visibility="Collapsed">
                   <Border Style="{StaticResource SetCard}" Margin="0,0,0,18">
                     <StackPanel>
@@ -858,6 +915,7 @@
                       <TextBlock Text="Azul Groove Music" FontSize="22" FontWeight="SemiBold"/>
                       <TextBlock x:Name="AboutVersionTxt" FontSize="13.5" Foreground="{DynamicResource Cyan}" Margin="0,4,0,0"/>
                       <TextBlock Text="© 2026 ASTM Software. Todos os direitos reservados." FontSize="12" Foreground="{StaticResource Mute}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                      <Button Style="{StaticResource PillBtn}" Content="Abrir pasta dos logs (erros)" HorizontalAlignment="Left" Margin="0,10,0,0" ToolTip="Abre a pasta com o azulgroove.log, onde o app grava todos os erros" Click="OpenLogs_Click"/>
                     </StackPanel>
                   </Grid>
                 </Border>

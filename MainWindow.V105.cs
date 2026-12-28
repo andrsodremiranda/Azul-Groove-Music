@@ -463,7 +463,7 @@ namespace AzulGroove
         void RefreshV105Settings()
         {
             if (PrefLyrics == null) return;
-            if (PrefLangBtn != null) PrefLangBtn.Content = T.NameOf(T.Current);
+            if (PrefLangBtn != null) PrefLangBtn.Content = LangButtonText();
             PrefLyrics.IsChecked = prefs.Lyrics;
             PrefFadeBtn.Content = FadeText(prefs.FadeMs);
             PrefAccentBtn.Content = AccentName();
@@ -494,15 +494,52 @@ namespace AzulGroove
         // Seletor: as cores do app e os temas dos addons "temas" instalados. Clicar aplica na hora.
         void PrefAccent_Click(object s, RoutedEventArgs e) => OpenAccentPicker();
 
+        sealed class ThemeChip
+        {
+            public Border Box; public TextBlock Check; public string Key, Name; public Panel Group;
+        }
+
+        // Pré-visualização fiel: usa as mesmas contas do ApplyAccent para o fundo (Tone do "fundo" do tema, escurecido por "escuro")
+        Border ThemePreview(Color c1, Color c2, Color bgc, double k)
+        {
+            var bg = new LinearGradientBrush { StartPoint = new Point(1, 0), EndPoint = new Point(0, 1) };
+            bg.GradientStops.Add(new GradientStop(Tone(bgc, 0.52 * k), 0));
+            bg.GradientStops.Add(new GradientStop(Tone(bgc, 0.31 * k), 0.5));
+            bg.GradientStops.Add(new GradientStop(Tone(bgc, 0.14 * k), 1));
+            var grid = new Grid();
+            var side = new Border { Width = 18, HorizontalAlignment = HorizontalAlignment.Left, Background = new SolidColorBrush(WithAlpha(Tone(bgc, 0.19 * k), 0xEA)), CornerRadius = new CornerRadius(8, 0, 0, 8) };
+            var pill = new Border { Height = 10, Width = 64, CornerRadius = new CornerRadius(5), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(28, 12, 0, 0), Background = AccentGrad(c1, c2, new Point(0, 0), new Point(1, 0)) };
+            var bar = new Border { Height = 4, CornerRadius = new CornerRadius(2), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(28, 0, 0, 10), Width = 90, Background = new SolidColorBrush(WithAlpha(c2, 0x99)) };
+            var dot = new Border { Width = 14, Height = 14, CornerRadius = new CornerRadius(7), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 10, 8), Background = new SolidColorBrush(c1) };
+            grid.Children.Add(side); grid.Children.Add(pill); grid.Children.Add(bar); grid.Children.Add(dot);
+            return new Border { Height = 52, CornerRadius = new CornerRadius(8), Background = bg, Child = grid, Margin = new Thickness(0, 0, 0, 8), BorderBrush = (Brush)new BrushConverter().ConvertFromString("#22FFFFFF"), BorderThickness = new Thickness(1) };
+        }
+
         void OpenAccentPicker()
         {
             var mute = (Brush)FindResource("Mute");
             var idle = (Brush)new BrushConverter().ConvertFromString("#2678AAFF");
-            var body = new StackPanel { Margin = new Thickness(30, 10, 30, 24) };
-            body.Children.Add(new TextBlock { Text = T.Get("Cor de destaque e temas"), FontSize = 22, FontWeight = FontWeights.SemiBold });
-            body.Children.Add(new TextBlock { Text = T.Get("Escolha uma cor do app ou um tema dos addons de temas instalados. A mudança vale na hora."), FontSize = 13, LineHeight = 20, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 4) });
+            var hoverBg = (Brush)new BrushConverter().ConvertFromString("#24FFFFFF");
+            var normalBg = (Brush)new BrushConverter().ConvertFromString("#14FFFFFF");
+            Window win = null;
 
-            var chips = new List<KeyValuePair<Border, string>>();
+            // Cabeçalho fixo: título, explicação, busca e o tema atual
+            var head = new StackPanel { Margin = new Thickness(30, 10, 30, 6) };
+            head.Children.Add(new TextBlock { Text = T.Get("Cor de destaque e temas"), FontSize = 22, FontWeight = FontWeights.SemiBold });
+            head.Children.Add(new TextBlock { Text = T.Get("Escolha uma cor do app ou um tema dos addons de temas instalados. A mudança vale na hora."), FontSize = 13, LineHeight = 20, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 10) });
+            TextBox search = BrandedTextBox(string.Empty);
+            search.FontSize = 13.5; search.MinHeight = 40;
+            var ph = new TextBlock { Text = T.Get("Procurar tema…"), FontSize = 13.5, Foreground = mute, Opacity = 0.65, IsHitTestVisible = false, Margin = new Thickness(14, 10, 14, 0), VerticalAlignment = VerticalAlignment.Top };
+            var searchHost = new Grid(); searchHost.Children.Add(search); searchHost.Children.Add(ph);
+            head.Children.Add(searchHost);
+            var curTxt = new TextBlock { FontSize = 12.5, Foreground = mute, Margin = new Thickness(2, 10, 0, 0) };
+            head.Children.Add(curTxt);
+
+            var body = new StackPanel { Margin = new Thickness(30, 0, 30, 8) };
+            var chips = new List<ThemeChip>();
+            var headers = new Dictionary<Panel, TextBlock>();
+            var empty = new TextBlock { Text = T.Get("Nenhum tema encontrado."), FontSize = 13, Foreground = mute, Margin = new Thickness(0, 18, 0, 0), Visibility = Visibility.Collapsed };
+
             string Current()
             {
                 ThemeSpec t = ActiveTheme(out Addon o);
@@ -511,61 +548,118 @@ namespace AzulGroove
             void Mark()
             {
                 string cur = Current();
-                foreach (var c in chips)
+                foreach (ThemeChip c in chips)
                 {
-                    if (c.Value == cur) c.Key.SetResourceReference(Border.BorderBrushProperty, "Cyan");
-                    else c.Key.BorderBrush = idle;
+                    bool on = c.Key == cur;
+                    if (on) c.Box.SetResourceReference(Border.BorderBrushProperty, "Cyan"); else c.Box.BorderBrush = idle;
+                    c.Check.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
                 }
+                curTxt.Text = T.Get("Atual: {0}", AccentName());
             }
-            void AddChip(WrapPanel into, string name, Color c1, Color c2, string key, Action apply)
+            void Filter()
             {
-                var sw = new Border { Height = 16, CornerRadius = new CornerRadius(8), Background = AccentGrad(c1, c2, new Point(0, 0), new Point(1, 0)), Margin = new Thickness(0, 0, 0, 8) };
+                string q = search.Text.Trim();
+                ph.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+                var shown = new Dictionary<Panel, int>();
+                foreach (ThemeChip c in chips)
+                {
+                    bool ok = q.Length == 0 || c.Name.IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0;
+                    c.Box.Visibility = ok ? Visibility.Visible : Visibility.Collapsed;
+                    if (ok) shown[c.Group] = (shown.TryGetValue(c.Group, out int n) ? n : 0) + 1;
+                }
+                foreach (var kv in headers) kv.Value.Visibility = shown.ContainsKey(kv.Key) ? Visibility.Visible : Visibility.Collapsed;
+                empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            }
+            search.TextChanged += (a, b) => Filter();
+
+            void AddChip(WrapPanel into, string name, Color c1, Color c2, Color bgc, double k, string key, Action apply)
+            {
                 var st = new StackPanel();
-                st.Children.Add(sw);
-                st.Children.Add(new TextBlock { Text = name, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis });
-                var chip = new Border { Width = 132, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(10, 10, 10, 9), CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(2), Background = (Brush)new BrushConverter().ConvertFromString("#14FFFFFF"), Cursor = System.Windows.Input.Cursors.Hand, Child = st, ToolTip = name };
+                st.Children.Add(ThemePreview(c1, c2, bgc, k));
+                st.Children.Add(new TextBlock { Text = name, FontSize = 12.5, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 18, 0) });
+                var check = new TextBlock { Text = "\uE73E", FontFamily = new FontFamily("Segoe MDL2 Assets, Segoe Fluent Icons"), FontSize = 13, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Visibility = Visibility.Collapsed };
+                check.SetResourceReference(TextBlock.ForegroundProperty, "Cyan");
+                var inner = new Grid(); inner.Children.Add(st); inner.Children.Add(check);
+                var chip = new Border { Width = 138, Margin = new Thickness(0, 0, 10, 10), Padding = new Thickness(8, 8, 8, 8), CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(2), Background = normalBg, Cursor = System.Windows.Input.Cursors.Hand, Child = inner, ToolTip = name };
+                chip.MouseEnter += (a, b) => chip.Background = hoverBg;
+                chip.MouseLeave += (a, b) => chip.Background = normalBg;
                 chip.MouseLeftButtonUp += (a, b) =>
                 {
                     try { apply(); prefs.Save(); ApplyAccent(); RefreshV105Settings(); Mark(); Toast(T.Get("Cor de destaque: {0}", name)); }
                     catch (Exception ex) { App.LogError("Escolher tema", ex); }
                 };
-                chips.Add(new KeyValuePair<Border, string>(chip, key));
+                chips.Add(new ThemeChip { Box = chip, Check = check, Key = key, Name = name, Group = into });
                 into.Children.Add(chip);
             }
-            WrapPanel NewGroup(string title)
+            WrapPanel NewGroup(string title, int count)
             {
-                var head = new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 8) };
-                head.SetResourceReference(TextBlock.ForegroundProperty, "Cyan");
-                body.Children.Add(head);
+                var h = new TextBlock { Text = title + "  ·  " + count, FontSize = 13, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 14, 0, 8) };
+                h.SetResourceReference(TextBlock.ForegroundProperty, "Cyan");
+                body.Children.Add(h);
                 var wp = new WrapPanel();
                 body.Children.Add(wp);
+                headers[wp] = h;
                 return wp;
             }
 
-            WrapPanel basic = NewGroup(T.Get("Cores do app"));
+            WrapPanel basic = NewGroup(T.Get("Cores do app"), Accents.Length);
             for (int i = 0; i < Accents.Length; i++)
             {
                 int idx = i;
-                AddChip(basic, T.Get(Accents[i][0]), (Color)ColorConverter.ConvertFromString(Accents[i][1]), (Color)ColorConverter.ConvertFromString(Accents[i][2]), "#" + i, () => { prefs.Theme = ""; prefs.Accent = idx; });
+                Color a1 = (Color)ColorConverter.ConvertFromString(Accents[i][1]), a2 = (Color)ColorConverter.ConvertFromString(Accents[i][2]);
+                AddChip(basic, T.Get(Accents[i][0]), a1, a2, a1, 1.0, "#" + i, () => { prefs.Theme = ""; prefs.Accent = idx; });
             }
             var themes = AddonStore.Themes();
             foreach (var grp in themes.GroupBy(t => t.Addon.Manifest.Id))
             {
-                WrapPanel wp = NewGroup(grp.First().Addon.Manifest.Nome);
+                WrapPanel wp = NewGroup(grp.First().Addon.Manifest.Nome, grp.Count());
                 foreach (var (ad, th) in grp)
                 {
                     string key = ad.Manifest.Id + "/" + th.Id;
-                    try { AddChip(wp, th.Nome, (Color)ColorConverter.ConvertFromString(th.Cor1), (Color)ColorConverter.ConvertFromString(th.Cor2), key, () => { prefs.Theme = key; }); }
+                    try
+                    {
+                        Color c1 = (Color)ColorConverter.ConvertFromString(th.Cor1), c2 = (Color)ColorConverter.ConvertFromString(th.Cor2);
+                        Color bgc = string.IsNullOrEmpty(th.Fundo) ? c1 : (Color)ColorConverter.ConvertFromString(th.Fundo);
+                        double k = Math.Max(0.2, Math.Min(1.0, th.Escuro ?? 1.0));
+                        AddChip(wp, th.Nome, c1, c2, bgc, k, key, () => { prefs.Theme = key; });
+                    }
                     catch (Exception ex) { AppLog.Write("Temas", "Tema ignorado (" + key + "): " + ex.Message); }
                 }
             }
+            body.Children.Add(empty);
             if (themes.Count == 0)
                 body.Children.Add(new TextBlock { Text = T.Get("Quer mais cores? Instale um addon de temas em Configurações → Addons."), FontSize = 12.5, Foreground = mute, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0) });
             Mark();
 
+            // Rodapé fixo: voltar ao padrão e concluir
+            var reset = BrandedButton(T.Get("Voltar ao padrão"), false, true);
+            reset.Click += (a, b) =>
+            {
+                try { prefs.Theme = ""; prefs.Accent = 0; prefs.Save(); ApplyAccent(); RefreshV105Settings(); Mark(); Toast(T.Get("Cor de destaque: {0}", AccentName())); }
+                catch (Exception ex) { App.LogError("Voltar ao tema padrão", ex); }
+            };
+            var done = BrandedButton(T.Get("Concluído"), true, false);
+            done.Click += (a, b) => win?.Close();
+            var foot = new Grid { Margin = new Thickness(30, 8, 30, 22) };
+            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            foot.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            reset.HorizontalAlignment = HorizontalAlignment.Left;
+            foot.Children.Add(reset);
+            Grid.SetColumn(done, 1); foot.Children.Add(done);
+
+            var root = new Grid();
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            root.Children.Add(head);
+            var scroll = new ScrollViewer { MaxHeight = Math.Max(220, SystemParameters.WorkArea.Height - 360), VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body, Focusable = false };
+            Grid.SetRow(scroll, 1); root.Children.Add(scroll);
+            Grid.SetRow(foot, 2); root.Children.Add(foot);
+
             Button closeX;
-            Window win = NewBrandedWindow(640, new ScrollViewer { MaxHeight = 560, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body, Focusable = false }, out closeX);
+            win = NewBrandedWindow(660, root, out closeX);
             win.Title = T.Get("Cor de destaque e temas") + " · Azul Groove Music";
+            win.Loaded += (a, b) => { Filter(); search.Focus(); };
             win.ShowDialog();
         }
 

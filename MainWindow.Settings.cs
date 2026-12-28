@@ -44,6 +44,11 @@ namespace AzulGroove
         public System.Collections.Generic.List<string> TasteLangs { get; set; } = new System.Collections.Generic.List<string>();     // idiomas das músicas
         public int TasteDiscovery { get; set; } = 1;       // 0 = só conhecidas, 1 = equilibrado, 2 = descobrir
         public bool RecapEnabled { get; set; } = true;     // retrospectiva: guarda por dia só contagens (música, artista, hora), só neste computador
+        public bool AutoPlaylists { get; set; } = true;    // cria playlists sozinho pelo que você mais ouve (mix da semana, momento do dia, artistas, descobertas)
+        public bool AutoPlWeek { get; set; } = true;       //   mix da sua semana
+        public bool AutoPlDay { get; set; } = true;        //   seu momento do dia (manhã, tarde, noite, madrugada)
+        public bool AutoPlArtists { get; set; } = true;    //   mais dos seus artistas
+        public bool AutoPlDiscover { get; set; } = true;   //   descobertas dos seus artistas favoritos
         public bool AutoQueueNew { get; set; } = true;     // músicas novas (download de um addon / pasta da biblioteca) entram sozinhas na fila
 
         static readonly string PrefsPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzulGroove", "prefs.json");
@@ -129,12 +134,14 @@ namespace AzulGroove
 
         void ShowSettingsTab(int i, bool animate)
         {
-            StackPanel[] pages = { SetPgAppearance, SetPgPlayback, SetPgSmart, SetPgLibrary, SetPgSystem, SetPgData, SetPgStore };
-            if (i < 0 || i >= pages.Length) i = 0;
+            StackPanel[] pages = { SetPgAppearance, SetPgPlayback, SetPgSmart, SetPgLibrary, SetPgSystem, SetPgData, SetPgStore, SetPgAddonPage };
+            int idx = i >= 100 ? 7 : i;   // 100 em diante: páginas de addons (uma aba por addon de página ligado)
+            if (idx < 0 || idx >= pages.Length) { idx = 0; i = 0; }
             settingsTab = i;
-            for (int k = 0; k < pages.Length; k++) pages[k].Visibility = k == i ? Visibility.Visible : Visibility.Collapsed;
+            for (int k = 0; k < pages.Length; k++) pages[k].Visibility = k == idx ? Visibility.Visible : Visibility.Collapsed;
             SettingsScroll?.ScrollToTop();
-            if (animate) Anim(pages[i], OpacityProperty, 0, 1, 200);
+            if (animate) Anim(pages[idx], OpacityProperty, 0, 1, 200);
+            if (i >= 100) ShowAddonPage(i - 100);
             if (i == 6) { BuildStoreUi(); _ = LoadStoreAsync(false); }   // aba Loja (só aparece com um addon de loja ligado)
         }
 
@@ -156,6 +163,8 @@ namespace AzulGroove
             PrefStartup.IsChecked = GetAutoStart();
             RefreshV105Settings();
             RefreshStoreTab();
+            RefreshPageTabs();
+            UpdateAutoPlUi();
         }
 
         // Liga/desliga as animações de fundo na hora, respeitando a página e o estado da janela

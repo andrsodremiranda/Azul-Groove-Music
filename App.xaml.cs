@@ -67,6 +67,7 @@ namespace AzulGroove
 
         protected override void OnStartup(StartupEventArgs e)
         {
+            AppLog.HookTrace();   // todo erro engolido por catch (Trace.WriteLine) também vai pro log
             StartupBoost.ApplyRenderTuning();   // PC fraco: animações limitadas a 30 fps (precisa vir antes de qualquer animação)
             base.OnStartup(e);
             T.Init(AppPrefs.Load().Language);   // idioma da interface (antes de qualquer janela ou aviso)

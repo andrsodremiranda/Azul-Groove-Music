@@ -32,7 +32,7 @@ namespace AzulGroove
         void InitQueueExtras()
         {
             extrasTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
-            extrasTimer.Tick += (a, b) => { _ = QueueBatchTickAsync(); QueuePreloadCheck(); };   // a cada minuto também repõe as músicas novas da fila
+            extrasTimer.Tick += (a, b) => { _ = QueueBatchTickAsync(); QueuePreloadCheck(); TrimWhileHidden(); };   // a cada minuto também repõe as músicas novas da fila
             extrasTimer.Start();
         }
 
@@ -135,7 +135,12 @@ namespace AzulGroove
             string dir = AutoDir();
             Directory.CreateDirectory(dir);
             await ytDlLock.WaitAsync(ct);   // um download de cada vez (junto com os da busca)
-            try { return await AddonRunner.DownloadAsync(a, r.Url, r.Id, r.Title, 0, dir, (p, t) => { }, ct); }
+            try
+            {
+                string saved = await AddonRunner.DownloadAsync(a, r.Url, r.Id, r.Title, 0, dir, (p, t) => { }, ct);
+                if (saved != null && !string.IsNullOrEmpty(r.Cover)) await CoverStore.SaveFromUrlAsync(saved, r.Cover);   // guarda a capa antes de a música entrar na biblioteca
+                return saved;
+            }
             catch (OperationCanceledException) { throw; }
             catch (Exception ex) { App.LogError("Fila inteligente (baixar)", ex); return null; }
             finally { ytDlLock.Release(); }
@@ -230,7 +235,7 @@ namespace AzulGroove
                     {
                         string direct = await AddonRunner.ResolveAsync(a, r.Url, r.Id, ct);   // já deixa o endereço pronto: a faixa abre na hora
                         if (string.IsNullOrEmpty(direct)) continue;
-                        lock (ytStreamCache) ytStreamCache[r.Url] = new YtStreamHit { Url = direct, At = DateTime.UtcNow };
+                        StreamCachePut(r.Url, direct);
                         item = new Item(r.Url, false, r.Title, r.Channel, r.SourceLabel, ParseYtDuration(r.Duration ?? string.Empty), DateTime.Now) { ArtUrl = r.CoverUrl };
                     }
                     else

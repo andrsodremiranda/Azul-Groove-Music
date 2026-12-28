@@ -60,7 +60,11 @@ namespace AzulGroove
                     img.BeginInit();
                     img.UriSource = thumbUri;
                     img.DecodePixelWidth = 192;
+                    img.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;   // não segura a conexão/arquivo aberto
                     img.EndInit();
+                    // Congelar libera os ganchos internos do WPF (imagem da internet não congelada é um vazamento clássico)
+                    if (img.IsDownloading) img.DownloadCompleted += (x, y) => { try { img.Freeze(); } catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Freeze thumb: " + ex.Message); } };
+                    else img.Freeze();
                     thumb = img;
                 }
                 catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not load thumbnail: " + ex.Message); }

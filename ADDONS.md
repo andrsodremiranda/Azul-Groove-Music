@@ -18,7 +18,7 @@ Antes de instalar, o app mostra nome, autor, o que o addon faz e a origem. Dados
 |---|---|
 | `id` | letras minúsculas, números e hífen (2 a 40) |
 | `nome`, `versao`, `autor`, `descricao` | textos mostrados ao usuário (`versao` no formato 1.2.3) |
-| `tipo` | `"programa"`, `"json"`, `"temas"`, `"idiomas"`, `"fila"` ou `"loja"` |
+| `tipo` | `"programa"`, `"json"`, `"temas"`, `"idiomas"`, `"fila"`, `"loja"` ou `"pagina"` |
 | `executavel` | (programa) nome do `.exe` anexado ao release |
 | `argumentos` | (programa) argumentos fixos da linha de comando |
 | `acoes` | (programa) `buscar`, `resolver`, `baixar`, `preparar` |
@@ -26,6 +26,10 @@ Antes de instalar, o app mostra nome, autor, o que o addon faz e a origem. Dados
 | `sigla` | 2 a 3 letras mostradas quando o resultado não tem capa |
 | `video` | `true` se o addon baixa vídeo (mostra o botão Vídeo) |
 | `permissoes` | frases curtas mostradas na confirmação |
+| `usa` | permissões que o addon pede: `eventos`, `internet`, `links`, `controle`, `avisos`. O app só libera o que está aqui e mostra na confirmação. Veja **Permissões** abaixo |
+| `eventos` | (programa) quais eventos quer receber: `faixa`, `pausa`, `retomar`, `fim`. Exige `usa: ["eventos"]` e a ação `evento`. Veja **Eventos** abaixo |
+| `appMin` | (qualquer tipo, opcional) versão mínima do app, como `"1.12.0"`. Se o app for mais antigo, a instalação explica o motivo |
+| `pagina` | (pagina) `{"titulo","blocos":[...]}`. Veja a seção **Tipo "pagina"** |
 | `buscar` | (json) `url` com `{q}`, `itens` (caminho da lista), `campos` (id, titulo, artista, duracao, capa, url) |
 | `catalogos` | (programa) seções que o app mostra em **Início** e/ou **Recomendados**: `[{"id","nome","descricao","onde":["inicio","recomendados"],"personalizado":false}]` (máx. 8). Exige a ação `catalogo` |
 | `importar` | (programa) cria um item no menu lateral com a página de importar links/playlists: `{"nome","titulo","dica","video":true}`. Exige as ações `importar` (e `testar`, para o botão Testar link) |
@@ -55,6 +59,7 @@ Pedidos (se o manifest tem `opcoes`, **todo** pedido traz também `"config":{"id
 {"acao":"catalogo","id":"emalta","limite":24,"sementes":["Artista músicas"]}   // sementes: só nos catálogos "personalizado"
 {"acao":"importar","links":["https://..."],"modo":"audio|video","pasta":"C:\\...\\Audio"}
 {"acao":"testar","url":"https://..."}
+{"acao":"evento","evento":"faixa","titulo":"...","artista":"...","album":"...","duracao":215,"posicao":0,"video":false}   // só com a permissão "eventos" (veja **Eventos**)
 ```
 Eventos de saída:
 ```
@@ -156,8 +161,110 @@ Cada item da lista (em `addons` e no JSON do `indice`):
 
 O JSON do `indice` pode ser `{"titulo":"...","addons":[ ... ]}` ou só a lista `[ ... ]`. Itens inválidos são ignorados (e anotados no log do app). Se dois itens tiverem o mesmo `id`, vale o primeiro. Um addon que já está instalado e veio de outra origem não é trocado: o app avisa e pede para remover antes. O addon de exemplo é o `loja-addons`.
 
+## Permissões (`usa`)
+Um addon só pode usar o que declarou em `usa`, e a tela de confirmação lista tudo isso antes de instalar. Permissões desconhecidas fazem o app recusar o manifest.
+
+| Permissão | O que libera |
+|---|---|
+| `eventos` | (programa) recebe o que está tocando quando a música muda, pausa, retoma ou termina |
+| `internet` | (pagina) uma lista pode ser baixada de um link https (`fonte`) |
+| `links` | (pagina) botões e itens podem abrir links no navegador, sempre depois de o usuário confirmar |
+| `controle` | (programa e pagina) pode controlar o player e o app com a lista fechada de **comandos** (veja **Comandos**). O programa precisa também de `eventos`; a página usa blocos `comando` |
+| `avisos` | (programa) pode mostrar um aviso curto na tela do app, em resposta a um evento. Precisa também de `eventos` |
+
+Programas continuam com as mesmas permissões do usuário do Windows (veja **Segurança**); `usa` não substitui isso, ele só controla o que o **app** entrega ao addon.
+
+## Eventos (programa)
+Para receber eventos, o manifest declara `"usa": ["eventos"]`, `"eventos": ["faixa","fim"]` (a escolha de quais) e `"acoes": [..., "evento"]`. Para cada evento o app roda o programa uma vez, como nas outras ações, e o programa responde `{"tipo":"fim"}` e sai (até 10 s). Um evento de cada vez por addon; se o programa estiver lento, eventos antigos são descartados. Erros nunca afetam a música.
+
+Pedido (uma linha em stdin):
+```json
+{"acao":"evento","evento":"faixa","titulo":"...","artista":"...","album":"...","duracao":215,"posicao":0,"video":false}
+```
+| Evento | Quando |
+|---|---|
+| `faixa` | uma faixa começou |
+| `pausa` / `retomar` | o usuário pausou ou continuou (o começo da faixa não conta como `retomar`) |
+| `fim` | a faixa acabou sozinha |
+
+O app nunca manda o caminho do arquivo. `duracao` e `posicao` são em segundos.
+
+## Comandos (`controle`) e avisos (`avisos`)
+Com a permissão `controle` (que aparece na confirmação, antes de instalar) o addon pode mandar o app fazer algo. A lista é **fechada**: o app só executa estes comandos e ignora qualquer outro.
+
+| Comando | `valor` | O que faz |
+|---|---|---|
+| `tocar` / `pausar` / `alternar` | | toca, pausa ou alterna tocar/pausar |
+| `proxima` / `anterior` | | troca de música |
+| `volume` | 0 a 100 | ajusta o volume (e sai do mudo) |
+| `mudo` | | liga ou desliga o mudo |
+| `pular` | -300 a 300 | pula esses segundos na música |
+| `posicao` | 0 a 100 | vai para essa porcentagem da música |
+| `aleatorio` / `repetir` | | alterna aleatório / repetir |
+| `favoritar` | | favorita a música que está tocando |
+| `buscar` | texto (até 100 letras) | procura a frase no app |
+| `mini` | | abre ou fecha o mini player |
+
+**Programa:** em resposta a um evento (veja **Eventos**) o programa pode escrever, antes do `fim`, linhas como:
+```json
+{"tipo":"comando","comando":"pausar"}
+{"tipo":"comando","comando":"volume","valor":"30"}
+{"tipo":"aviso","texto":"Boa música!"}
+```
+O manifest precisa de `"usa": ["eventos","controle","avisos"]` (só o que for usar), `eventos: [...]` e a ação `evento`. O texto de `aviso` tem até 120 letras e aparece com o nome do addon na frente. Cada addon pode dar no máximo **10 comandos/avisos a cada 10 segundos** (o resto é ignorado), para um addon com erro não ficar pulando música sem parar. Comandos e avisos só valem **durante a resposta a um evento**: o app nunca deixa o addon mandar nada por conta própria.
+
+**Página:** com `controle` a página pode ter blocos `comando`, que viram botões e só rodam quando o usuário clica:
+```json
+{ "tipo": "comando", "texto": "Próxima música", "comando": "proxima" }
+{ "tipo": "comando", "texto": "Volume em 30%", "comando": "volume", "valor": "30" }
+```
+
+Estas permissões não dão acesso a arquivos, ao caminho das músicas, ao teclado nem a outros programas. Programas continuam com as mesmas permissões do usuário do Windows (veja **Segurança**).
+
+## Tipo "pagina"
+O addon descreve uma página e o app a mostra como uma aba em **Configurações** (uma aba por addon de página ligado). Não roda programa.
+```json
+{
+  "id": "minha-pagina", "nome": "Minha página", "versao": "1.0.0", "autor": "voce",
+  "descricao": "Uma página com dicas e uma lista.", "tipo": "pagina",
+  "usa": ["internet", "links"],
+  "pagina": {
+    "titulo": "Dicas",
+    "blocos": [
+      { "tipo": "titulo", "texto": "Bem-vindo" },
+      { "tipo": "texto", "texto": "Um parágrafo de texto." },
+      { "tipo": "separador" },
+      { "tipo": "buscar", "texto": "Procurar rock", "buscar": "rock" },
+      { "tipo": "link", "texto": "Abrir o site", "link": "https://exemplo.com" },
+      { "tipo": "lista", "fonte": "https://exemplo.com/lista.json", "caminho": "dados.itens" },
+      { "tipo": "lista", "itens": [ { "titulo": "Item fixo", "texto": "Descrição", "buscar": "jazz" } ] }
+    ]
+  }
+}
+```
+| Bloco | Campos | Observações |
+|---|---|---|
+| `titulo` | `texto` | subtítulo em destaque |
+| `texto` | `texto` | até 600 letras |
+| `separador` | | linha divisória |
+| `buscar` | `texto`, `buscar` | botão que procura a frase no app |
+| `link` | `texto`, `link` | botão que abre um link https; exige `links` |
+| `comando` | `texto`, `comando`, `valor` | botão que controla o app ao clicar; exige `controle`. Veja **Comandos** |
+| `lista` | `itens` **ou** `fonte` (+ `caminho`) | até 50 itens. Cada item: `titulo` (obrigatório), `texto`, `buscar`, `link`. A `fonte` é um link https que devolve uma lista de objetos com esses mesmos campos (`caminho` diz onde ela está, como `dados.itens`); exige `internet`. Links de itens exigem `links` |
+
+Limites: título da página até 30 letras, até 60 blocos. Links sempre pedem confirmação mostrando o endereço (domínio).
+
 ## Segurança
 - Addons do tipo `programa` rodam com as mesmas permissões do seu usuário do Windows: instale só de quem você confia.
 - O app confere o sha256 do `.exe` informado pelo GitHub e só baixa arquivos do mesmo repositório.
 - O programa roda em processo separado (nunca dentro do app) e só quando você busca, ouve ou baixa.
+- Páginas só mostram o que o manifest descreve; listas vindas da internet só trazem texto, e links e buscas só acontecem quando o usuário clica.
+- Comandos e avisos só existem se o addon declarou `controle` ou `avisos` e você aceitou na confirmação. A lista de comandos é fechada, tem limite de ritmo e nenhum comando mexe em arquivos ou configurações de segurança.
 - Uma loja só lista: cada addon continua passando pela confirmação (nome, autor, o que faz e origem) e, se for programa, pela conferência do sha256. Instale lojas só de quem você confia, porque quem controla a lista decide o que aparece nela.
+
+## Instalar sem GitHub (arquivos do seu computador)
+Em **Configurações → Addons** dá para instalar de três jeitos locais, sem consultar o GitHub:
+- **Abrir arquivo…**: marque o `.exe` e o `.json` do addon juntos (ou só um deles, ou um `.zip` com os dois). O que faltar é procurado na mesma pasta.
+- **Abrir pasta**: abre `%AppData%\AzulGroove\addons-novo`. Solte lá o `.exe` e o `.json` (ou o `.zip`) e volte para a janela de Addons: o app mostra a confirmação e instala sozinho, e depois esvazia a pasta.
+- Colar no campo o caminho de uma pasta, de um `.exe`, de um `.json` ou de um `.zip`.
+O app calcula o SHA-256 do `.exe` e mostra na confirmação. Um addon local não é atualizado pelo GitHub: para atualizar, instale os arquivos novos do mesmo jeito.

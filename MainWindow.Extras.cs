@@ -64,6 +64,7 @@ namespace AzulGroove
             RecordLocalHistory(it);
             st.Count++; st.LastTicks = DateTime.UtcNow.Ticks;
             smartDirty = true;   // o gosto mudou: a fila inteligente refaz as notas na próxima escolha
+            ScheduleSmartRefresh();   // as playlists automáticas acompanham o que você ouve
             if (st.Hours == null || st.Hours.Length != 24) st.Hours = new int[24];
             st.Hours[DateTime.Now.Hour]++;
             it.SetPlays(st.Count);
@@ -132,6 +133,8 @@ namespace AzulGroove
                               .OrderByDescending(i => i.FileDate).Select(i => i.FilePath).ToList();
                 }
                 UpsertSmart("auto", "★ Músicas automáticas", auto, 5, prefs.SmartQueue);
+                RefreshAutoPlaylists();   // playlists pelo seu uso (v1.12.0)
+                UpdateAutoPlUi();
             }
             catch (Exception ex) { System.Diagnostics.Trace.WriteLine("Could not refresh smart playlists: " + ex.Message); }
         }
@@ -318,6 +321,25 @@ namespace AzulGroove
 
         // ---------- Ouvir (pelo addon) sem baixar ----------
         readonly Dictionary<string, YtStreamHit> ytStreamCache = new Dictionary<string, YtStreamHit>();
+        const int StreamCacheMax = 200;
+
+        // Guarda o endereço direto de uma faixa da internet (vale 90 min). Antes a lista só crescia numa sessão longa:
+        // agora entradas vencidas saem e o total nunca passa de StreamCacheMax.
+        void StreamCachePut(string key, string url)
+        {
+            if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(url)) return;
+            lock (ytStreamCache)
+            {
+                if (ytStreamCache.Count >= StreamCacheMax / 2)
+                {
+                    DateTime limit = DateTime.UtcNow - TimeSpan.FromMinutes(90);
+                    foreach (string k in ytStreamCache.Where(kv => kv.Value == null || kv.Value.At < limit).Select(kv => kv.Key).ToList()) ytStreamCache.Remove(k);
+                }
+                while (ytStreamCache.Count >= StreamCacheMax)
+                    ytStreamCache.Remove(ytStreamCache.OrderBy(kv => kv.Value.At).First().Key);
+                ytStreamCache[key] = new YtStreamHit { Url = url, At = DateTime.UtcNow };
+            }
+        }
         int ytListenGen;
         YtResult ytPlayingResult;   // o cartão que está tocando (mostra "Tocando ▶" só nele)
         void ClearYtPlayingMark() { if (ytPlayingResult != null) { ytPlayingResult.State = string.Empty; ytPlayingResult = null; } }

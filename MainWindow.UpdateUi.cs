@@ -137,7 +137,7 @@ namespace AzulGroove
             win.SourceInitialized += (a, b) =>
             {
                 try { int round = 2; DwmSetWindowAttribute(new WindowInteropHelper(win).Handle, 33, ref round, sizeof(int)); }   // DWMWA_WINDOW_CORNER_PREFERENCE = arredondado
-                catch { }
+                catch (Exception exc) { AppLog.Write("ERRO Janela", exc.Message); }
             };
             var scale = new ScaleTransform(0.96, 0.96);
             content.RenderTransformOrigin = new Point(0.5, 0.5);

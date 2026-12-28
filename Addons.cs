@@ -96,6 +96,58 @@ namespace AzulGroove
         public Dictionary<string, string> Textos { get; set; } = new Dictionary<string, string>(StringComparer.Ordinal);   // "texto em português": "tradução"
     }
 
+    // Páginas declarativas (addons do tipo "pagina"): o addon descreve a página em JSON e o app desenha
+    sealed class PageItem
+    {
+        public string Titulo { get; set; }
+        public string Texto { get; set; }
+        public string Link { get; set; }                        // abre no navegador (permissão "links")
+        public string Buscar { get; set; }                      // procura essa frase no app
+    }
+
+    sealed class PageBlock
+    {
+        public string Tipo { get; set; }                        // titulo, texto, separador, link, buscar, lista, comando
+        public string Texto { get; set; }
+        public string Link { get; set; }                        // link: endereço https
+        public string Buscar { get; set; }                      // buscar: o que procurar
+        public string Comando { get; set; }                     // comando: o que o app faz ao clicar (permissão "controle"); veja AddonPerms.KnownCommands
+        public string Valor { get; set; }                       // comando: valor do comando (volume, pular, posicao, buscar)
+        public string Fonte { get; set; }                       // lista: link https de um JSON com os itens (permissão "internet")
+        public string Caminho { get; set; }                     // lista: onde está a lista dentro do JSON (ex.: "dados.itens")
+        public PageItem[] Itens { get; set; } = Array.Empty<PageItem>();   // lista fixa
+    }
+
+    sealed class PageSpec
+    {
+        public string Titulo { get; set; }
+        public PageBlock[] Blocos { get; set; } = Array.Empty<PageBlock>();
+    }
+
+    // Permissões que um addon pode declarar em "usa". O app só libera o que o addon declarou e mostra tudo isso antes de instalar
+    static class AddonPerms
+    {
+        public static readonly string[] Known = { "eventos", "internet", "links", "controle", "avisos" };
+        // Comandos que um addon com a permissão "controle" pode dar ao app (programa: resposta a um evento; página: bloco "comando")
+        public static readonly string[] KnownCommands = { "tocar", "pausar", "alternar", "proxima", "anterior", "volume", "mudo", "pular", "posicao", "aleatorio", "repetir", "favoritar", "buscar", "mini" };
+        // Comandos que precisam de "valor": volume (0-100), pular (segundos, -300 a 300), posicao (0-100) e buscar (texto)
+        public static bool NeedsValue(string c) => c == "volume" || c == "pular" || c == "posicao" || c == "buscar";
+        public static readonly string[] KnownEvents = { "faixa", "pausa", "retomar", "fim" };
+
+        public static string Describe(string p)
+        {
+            switch (p)
+            {
+                case "eventos": return T.Get("Recebe do app o que você está ouvindo (título, artista, álbum e tempo) quando a música muda, pausa, retoma ou termina");
+                case "internet": return T.Get("A página dele baixa listas de endereços https");
+                case "links": return T.Get("Pode abrir links no seu navegador (só quando você clica)");
+                case "controle": return T.Get("Pode controlar o player e o app: tocar, pausar, trocar de música, volume, pular, favoritar e buscar");
+                case "avisos": return T.Get("Pode mostrar avisos curtos na tela do app");
+                default: return p;
+            }
+        }
+    }
+
     // Loja de addons (addons do tipo "loja"): só traz uma lista de addons para instalar com um toque
     sealed class StoreEntry
     {
@@ -139,6 +191,10 @@ namespace AzulGroove
         public PlatformSpec[] Plataformas { get; set; } = Array.Empty<PlatformSpec>();    // nomes/siglas por endereço, quando o addon entrega faixas de mais de uma plataforma (programa)
         public ThemeSpec[] Temas { get; set; } = Array.Empty<ThemeSpec>();                // temas de cores (tipo "temas")
         public LanguageSpec[] Idiomas { get; set; } = Array.Empty<LanguageSpec>();        // idiomas da interface (tipo "idiomas")
+        public string[] Usa { get; set; } = Array.Empty<string>();                        // permissões que o addon pede: "eventos", "internet", "links", "controle", "avisos"
+        public string[] Eventos { get; set; } = Array.Empty<string>();                    // programa: eventos que quer receber (faixa, pausa, retomar, fim); ação "evento" e permissão "eventos"
+        public string AppMin { get; set; }                                                // versão mínima do app (ex.: "1.12.0")
+        public PageSpec Pagina { get; set; }                                              // página do addon (tipo "pagina")
         public StoreSpec Loja { get; set; }                                               // lista de addons da loja (tipo "loja")
     }
 
@@ -166,6 +222,7 @@ namespace AzulGroove
         public bool IsTheme => string.Equals(Manifest.Tipo, "temas", StringComparison.OrdinalIgnoreCase);
         public bool IsLanguage => string.Equals(Manifest.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
         public bool IsQueue => string.Equals(Manifest.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
+        public bool IsPage => string.Equals(Manifest.Tipo, "pagina", StringComparison.OrdinalIgnoreCase);
         public bool IsStore => string.Equals(Manifest.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
         public bool HasCatalogs => IsProgram && Has("catalogo") && Manifest.Catalogos != null && Manifest.Catalogos.Length > 0;
         public bool CanImport => IsProgram && Has("importar") && Manifest.Importar != null;
@@ -237,7 +294,7 @@ namespace AzulGroove
 
         public bool Has(string acao)
         {
-            if (IsTheme || IsLanguage || IsQueue || IsStore) return false;   // tema só muda cores, idioma só traduz textos, fila só traz opções e loja só traz uma lista: não buscam, não resolvem, não baixam
+            if (IsTheme || IsLanguage || IsQueue || IsStore || IsPage) return false;   // tema só muda cores, idioma só traduz textos, fila só traz opções, loja e página só mostram telas: não buscam, não resolvem, não baixam
             if (!IsProgram) return acao == "buscar" ? Manifest.Buscar != null : acao == "resolver" || acao == "baixar";
             return Manifest.Acoes != null && Manifest.Acoes.Any(a => string.Equals(a, acao, StringComparison.OrdinalIgnoreCase));
         }
@@ -417,28 +474,95 @@ namespace AzulGroove
 
         sealed class Release { public string Tag; public Dictionary<string, (string Url, string Sha)> Assets = new Dictionary<string, (string, string)>(StringComparer.OrdinalIgnoreCase); }
 
+        // O GitHub limita as consultas sem login a 60 por hora por internet. Por isso: guarda a última resposta (com ETag: "304 não mudou" não conta no limite),
+        // lembra por 2 minutos na memória e, se o limite estourar, usa a resposta guardada ou avisa a hora em que volta.
+        static readonly Dictionary<string, (DateTime At, string Body)> relMemory = new Dictionary<string, (DateTime, string)>(StringComparer.OrdinalIgnoreCase);
+
+        static string RelCachePath(string repo, string ext) =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzulGroove", "release-cache", repo.Replace('/', '_') + ext);
+
+        // Opcional: um token do GitHub (variável de ambiente GITHUB_TOKEN ou arquivo %AppData%\AzulGroove\github-token.txt) sobe o limite para 5000 por hora
+        static string GitHubToken()
+        {
+            try
+            {
+                string t = Environment.GetEnvironmentVariable("AZULGROOVE_GITHUB_TOKEN") ?? Environment.GetEnvironmentVariable("GITHUB_TOKEN");
+                if (string.IsNullOrWhiteSpace(t))
+                {
+                    string f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzulGroove", "github-token.txt");
+                    if (File.Exists(f)) t = File.ReadAllText(f);
+                }
+                t = t?.Trim();
+                return string.IsNullOrEmpty(t) || t.Length > 255 || t.Any(char.IsWhiteSpace) ? null : t;
+            }
+            catch (Exception ex) { AppLog.Write("ERRO Addons", "Ler token do GitHub: " + ex.Message); return null; }
+        }
+
         static async Task<Release> FetchReleaseAsync(string repo, CancellationToken ct)
         {
-            using (HttpResponseMessage r = await api.GetAsync("https://api.github.com/repos/" + repo + "/releases/latest", ct))
+            string body = null;
+            lock (relMemory) { if (relMemory.TryGetValue(repo, out var m) && DateTime.UtcNow - m.At < TimeSpan.FromMinutes(2)) body = m.Body; }
+
+            if (body == null)
             {
-                if (r.StatusCode == HttpStatusCode.NotFound) throw new InvalidOperationException("Não achei nenhum release em github.com/" + repo + " (o repositório não existe ou ainda não publicou um release).");
-                r.EnsureSuccessStatusCode();
-                using (JsonDocument doc = JsonDocument.Parse(await r.Content.ReadAsStringAsync(ct)))
+                string bodyFile = RelCachePath(repo, ".json"), etagFile = RelCachePath(repo, ".etag");
+                string cachedBody = null, etag = null;
+                try { if (File.Exists(bodyFile) && File.Exists(etagFile)) { cachedBody = File.ReadAllText(bodyFile, Encoding.UTF8); etag = File.ReadAllText(etagFile).Trim(); } }
+                catch (Exception ex) { AppLog.Write("ERRO Addons", "Ler cache do release: " + ex.Message); cachedBody = null; etag = null; }
+
+                using (var req = new HttpRequestMessage(HttpMethod.Get, "https://api.github.com/repos/" + repo + "/releases/latest"))
                 {
-                    var rel = new Release();
-                    JsonElement root = doc.RootElement;
-                    rel.Tag = root.TryGetProperty("tag_name", out JsonElement t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
-                    if (root.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
-                        foreach (JsonElement a in assets.EnumerateArray())
+                    if (cachedBody != null && !string.IsNullOrEmpty(etag)) req.Headers.TryAddWithoutValidation("If-None-Match", etag);
+                    string token = GitHubToken();
+                    if (token != null) req.Headers.TryAddWithoutValidation("Authorization", "Bearer " + token);
+                    using (HttpResponseMessage r = await api.SendAsync(req, ct))
+                    {
+                        if (r.StatusCode == HttpStatusCode.NotModified && cachedBody != null) body = cachedBody;
+                        else if (r.StatusCode == HttpStatusCode.NotFound)
+                            throw new InvalidOperationException("Não achei nenhum release em github.com/" + repo + " (o repositório não existe ou ainda não publicou um release).");
+                        else if (r.StatusCode == HttpStatusCode.Forbidden || (int)r.StatusCode == 429)
                         {
-                            string name = a.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
-                            string url = a.TryGetProperty("browser_download_url", out JsonElement u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
-                            string digest = a.TryGetProperty("digest", out JsonElement d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
-                            string sha = digest != null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest.Substring(7) : null;
-                            if (name != null && url != null) rel.Assets[name] = (url, sha);
+                            DateTime? reset = null;
+                            if (r.Headers.TryGetValues("x-ratelimit-reset", out IEnumerable<string> vals) && long.TryParse(vals.FirstOrDefault(), out long epoch))
+                                reset = DateTimeOffset.FromUnixTimeSeconds(epoch).LocalDateTime;
+                            AppLog.Write("ERRO Addons", repo + ": limite de consultas do GitHub" + (reset.HasValue ? " (volta às " + reset.Value.ToString("HH:mm") + ")" : "") + (cachedBody != null ? "; usando a última resposta guardada" : ""));
+                            if (cachedBody == null)
+                                throw new InvalidOperationException("O GitHub limitou as consultas (muitas em pouco tempo)." + (reset.HasValue ? " Tente de novo depois das " + reset.Value.ToString("HH:mm") + "." : " Tente de novo em alguns minutos.")
+                                    + " Dica: um token do GitHub no arquivo %AppData%\\AzulGroove\\github-token.txt sobe o limite de 60 para 5000 por hora.");
+                            body = cachedBody;
                         }
-                    return rel;
+                        else
+                        {
+                            r.EnsureSuccessStatusCode();
+                            body = await r.Content.ReadAsStringAsync(ct);
+                            try
+                            {
+                                string tag = r.Headers.ETag?.ToString();
+                                Directory.CreateDirectory(Path.GetDirectoryName(bodyFile));
+                                if (!string.IsNullOrEmpty(tag)) { File.WriteAllText(bodyFile, body, new UTF8Encoding(false)); File.WriteAllText(etagFile, tag); }
+                            }
+                            catch (Exception ex) { AppLog.Write("ERRO Addons", "Guardar cache do release: " + ex.Message); }
+                        }
+                    }
                 }
+                lock (relMemory) relMemory[repo] = (DateTime.UtcNow, body);
+            }
+
+            using (JsonDocument doc = JsonDocument.Parse(body))
+            {
+                var rel = new Release();
+                JsonElement root = doc.RootElement;
+                rel.Tag = root.TryGetProperty("tag_name", out JsonElement t) && t.ValueKind == JsonValueKind.String ? t.GetString() : null;
+                if (root.TryGetProperty("assets", out JsonElement assets) && assets.ValueKind == JsonValueKind.Array)
+                    foreach (JsonElement a in assets.EnumerateArray())
+                    {
+                        string name = a.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String ? n.GetString() : null;
+                        string url = a.TryGetProperty("browser_download_url", out JsonElement u) && u.ValueKind == JsonValueKind.String ? u.GetString() : null;
+                        string digest = a.TryGetProperty("digest", out JsonElement d) && d.ValueKind == JsonValueKind.String ? d.GetString() : null;
+                        string sha = digest != null && digest.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase) ? digest.Substring(7) : null;
+                        if (name != null && url != null) rel.Assets[name] = (url, sha);
+                    }
+                return rel;
             }
         }
 
@@ -490,8 +614,10 @@ namespace AzulGroove
             bool language = string.Equals(m.Tipo, "idiomas", StringComparison.OrdinalIgnoreCase);
             bool queueAddon = string.Equals(m.Tipo, "fila", StringComparison.OrdinalIgnoreCase);
             bool store = string.Equals(m.Tipo, "loja", StringComparison.OrdinalIgnoreCase);
+            bool page = string.Equals(m.Tipo, "pagina", StringComparison.OrdinalIgnoreCase);
             ValidateCover(m);
-            if (!program && !json && !theme && !language && !queueAddon && !store) throw new InvalidOperationException("O tipo do addon precisa ser \"programa\", \"json\", \"temas\", \"idiomas\", \"fila\" ou \"loja\".");
+            if (!program && !json && !theme && !language && !queueAddon && !store && !page) throw new InvalidOperationException("O tipo do addon precisa ser \"programa\", \"json\", \"temas\", \"idiomas\", \"fila\", \"loja\" ou \"pagina\".");
+            ValidateUsage(m, program);
             if (program)
             {
                 if (!fromRepo) throw new InvalidOperationException("Addons do tipo programa só podem ser instalados pelo link do GitHub (o app confere o hash do arquivo) ou por um arquivo do seu computador (Abrir arquivo).");
@@ -521,6 +647,7 @@ namespace AzulGroove
             else if (language) ValidateLanguages(m);
             else if (queueAddon) ValidateQueue(m);
             else if (store) ValidateStore(m);
+            else if (page) ValidatePage(m);
             else
             {
                 JsonSearchSpec s = m.Buscar;
@@ -587,6 +714,113 @@ namespace AzulGroove
         }
 
         // Addon "fila": só traz opções para a fila inteligente (lote e pré-carregamento); o app usa os outros addons para buscar e baixar
+        // Versão do app em execução, só com três números (1.12.0)
+        public static Version AppVersion()
+        {
+            Version v = typeof(AddonInstaller).Assembly.GetName().Version ?? new Version(1, 0, 0);
+            return new Version(v.Major, v.Minor, Math.Max(0, v.Build));
+        }
+
+        // Permissões ("usa"), eventos e versão mínima do app
+        static void ValidateUsage(AddonManifest m, bool program)
+        {
+            if (!string.IsNullOrWhiteSpace(m.AppMin))
+            {
+                if (!Version.TryParse(m.AppMin.Trim(), out Version min)) throw new InvalidOperationException("O campo \"appMin\" é inválido (use algo como 1.12.0).");
+                min = new Version(min.Major, min.Minor, Math.Max(0, min.Build));
+                if (min > AppVersion()) throw new InvalidOperationException("Este addon precisa do Azul Groove Music " + min.ToString(3) + " ou mais novo (você tem a " + AppVersion().ToString(3) + "). Atualize o app e tente de novo.");
+            }
+            string[] usa = m.Usa ?? Array.Empty<string>();
+            if (usa.Length > AddonPerms.Known.Length) throw new InvalidOperationException("O addon pede permissões demais.");
+            foreach (string u in usa)
+                if (u == null || !AddonPerms.Known.Contains(u)) throw new InvalidOperationException("O addon pede uma permissão que este app não conhece: \"" + (u ?? string.Empty) + "\". Permissões válidas: " + string.Join(", ", AddonPerms.Known) + ".");
+            string[] ev = m.Eventos ?? Array.Empty<string>();
+            if (ev.Length > 0)
+            {
+                if (!program) throw new InvalidOperationException("Só addons do tipo programa recebem eventos.");
+                if (!usa.Contains("eventos")) throw new InvalidOperationException("Para receber eventos o addon precisa declarar a permissão \"eventos\" em \"usa\".");
+                if (m.Acoes == null || !m.Acoes.Any(a => string.Equals(a, "evento", StringComparison.OrdinalIgnoreCase))) throw new InvalidOperationException("Para receber eventos o addon precisa ter a ação \"evento\" em \"acoes\".");
+                foreach (string e in ev)
+                    if (e == null || !AddonPerms.KnownEvents.Contains(e)) throw new InvalidOperationException("Evento desconhecido: \"" + (e ?? string.Empty) + "\". Eventos válidos: " + string.Join(", ", AddonPerms.KnownEvents) + ".");
+            }
+            else if (program && usa.Contains("eventos")) throw new InvalidOperationException("O addon pede a permissão \"eventos\" mas não diz quais em \"eventos\".");
+            bool isPage = string.Equals(m.Tipo, "pagina", StringComparison.OrdinalIgnoreCase);
+            if (usa.Contains("controle") && !program && !isPage) throw new InvalidOperationException("Só addons do tipo programa ou página podem pedir a permissão \"controle\".");
+            if (usa.Contains("avisos") && !program) throw new InvalidOperationException("Só addons do tipo programa podem pedir a permissão \"avisos\".");
+            if (program && (usa.Contains("controle") || usa.Contains("avisos")) && !usa.Contains("eventos")) throw new InvalidOperationException("Um programa só dá comandos e avisos em resposta a eventos: declare também a permissão \"eventos\".");
+        }
+
+        // Confere um comando do app (nome conhecido e valor no formato certo)
+        public static void ValidateCommand(string comando, string valor)
+        {
+            if (string.IsNullOrWhiteSpace(comando) || !AddonPerms.KnownCommands.Contains(comando)) throw new InvalidOperationException("Comando desconhecido: \"" + (comando ?? string.Empty) + "\". Comandos válidos: " + string.Join(", ", AddonPerms.KnownCommands) + ".");
+            if (!AddonPerms.NeedsValue(comando)) return;
+            if (string.IsNullOrWhiteSpace(valor) || valor.Length > 100) throw new InvalidOperationException("O comando \"" + comando + "\" precisa de \"valor\" (até 100 letras).");
+            if (comando == "buscar") return;
+            if (!double.TryParse(valor.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double n)) throw new InvalidOperationException("O valor do comando \"" + comando + "\" precisa ser um número.");
+            if (comando == "volume" && (n < 0 || n > 100)) throw new InvalidOperationException("O volume vai de 0 a 100.");
+            if (comando == "posicao" && (n < 0 || n > 100)) throw new InvalidOperationException("A posição vai de 0 a 100 (porcentagem da música).");
+            if (comando == "pular" && (n < -300 || n > 300)) throw new InvalidOperationException("O pulo vai de -300 a 300 segundos.");
+        }
+
+        static readonly string[] PageBlockTypes = { "titulo", "texto", "separador", "link", "buscar", "lista", "comando" };
+
+        static bool HttpsUrl(string u) => !string.IsNullOrWhiteSpace(u) && u.Length <= 500 && Uri.TryCreate(u.Trim(), UriKind.Absolute, out Uri x) && x.Scheme == Uri.UriSchemeHttps;
+
+        static void ValidatePage(AddonManifest m)
+        {
+            PageSpec pg = m.Pagina;
+            if (pg == null) throw new InvalidOperationException("Addon de página: falta o campo \"pagina\".");
+            if (string.IsNullOrWhiteSpace(pg.Titulo) || pg.Titulo.Length > 30) throw new InvalidOperationException("A página precisa de um título de até 30 letras.");
+            if (pg.Blocos == null || pg.Blocos.Length == 0) throw new InvalidOperationException("A página precisa de pelo menos um bloco.");
+            if (pg.Blocos.Length > 60) throw new InvalidOperationException("A página tem blocos demais (o máximo é 60).");
+            string[] usa = m.Usa ?? Array.Empty<string>();
+            foreach (PageBlock b in pg.Blocos)
+            {
+                if (b == null || b.Tipo == null || !PageBlockTypes.Contains(b.Tipo)) throw new InvalidOperationException("Um bloco da página tem tipo inválido. Tipos: " + string.Join(", ", PageBlockTypes) + ".");
+                if (b.Texto != null && b.Texto.Length > 600) throw new InvalidOperationException("Um texto da página passa de 600 letras.");
+                if ((b.Tipo == "titulo" || b.Tipo == "texto" || b.Tipo == "link" || b.Tipo == "buscar" || b.Tipo == "comando") && string.IsNullOrWhiteSpace(b.Texto)) throw new InvalidOperationException("O bloco \"" + b.Tipo + "\" precisa de \"texto\".");
+                if (b.Tipo == "link")
+                {
+                    if (!HttpsUrl(b.Link)) throw new InvalidOperationException("O link de um bloco precisa ser https.");
+                    if (!usa.Contains("links")) throw new InvalidOperationException("Para ter links a página precisa declarar a permissão \"links\" em \"usa\".");
+                }
+                if (b.Tipo == "comando")
+                {
+                    if (!usa.Contains("controle")) throw new InvalidOperationException("Para ter botões de comando a página precisa declarar a permissão \"controle\" em \"usa\".");
+                    ValidateCommand(b.Comando, b.Valor);
+                }
+                if (b.Tipo == "buscar" && (string.IsNullOrWhiteSpace(b.Buscar) || b.Buscar.Length > 100)) throw new InvalidOperationException("O bloco \"buscar\" precisa de \"buscar\" com até 100 letras.");
+                if (b.Tipo == "lista")
+                {
+                    if (!string.IsNullOrWhiteSpace(b.Fonte))
+                    {
+                        if (!HttpsUrl(b.Fonte)) throw new InvalidOperationException("A \"fonte\" de uma lista precisa ser um link https.");
+                        if (!usa.Contains("internet")) throw new InvalidOperationException("Para baixar uma lista a página precisa declarar a permissão \"internet\" em \"usa\".");
+                    }
+                    else if (b.Itens == null || b.Itens.Length == 0) throw new InvalidOperationException("Uma lista precisa de \"fonte\" ou de \"itens\".");
+                    ValidatePageItems(b.Itens, usa);
+                }
+            }
+        }
+
+        static void ValidatePageItems(PageItem[] items, string[] usa)
+        {
+            if (items == null) return;
+            if (items.Length > 50) throw new InvalidOperationException("Uma lista tem itens demais (o máximo é 50).");
+            foreach (PageItem it in items)
+            {
+                if (it == null || string.IsNullOrWhiteSpace(it.Titulo) || it.Titulo.Length > 100) throw new InvalidOperationException("Cada item de lista precisa de um título de até 100 letras.");
+                if (it.Texto != null && it.Texto.Length > 300) throw new InvalidOperationException("O texto de um item passa de 300 letras.");
+                if (!string.IsNullOrWhiteSpace(it.Link))
+                {
+                    if (!HttpsUrl(it.Link)) throw new InvalidOperationException("O link de um item precisa ser https.");
+                    if (!usa.Contains("links")) throw new InvalidOperationException("Para ter links a página precisa declarar a permissão \"links\" em \"usa\".");
+                }
+                if (it.Buscar != null && it.Buscar.Length > 100) throw new InvalidOperationException("A busca de um item passa de 100 letras.");
+            }
+        }
+
         static void ValidateStore(AddonManifest m)
         {
             StoreSpec l = m.Loja;
@@ -630,7 +864,63 @@ namespace AzulGroove
 
         // Instala a partir de um manifest.json do computador. Se o addon for do tipo "programa", o .exe precisa estar na mesma pasta do manifest.
         // Como não há GitHub para informar o hash, o app calcula o SHA-256 do programa e mostra na confirmação.
+        // Pasta onde a pessoa solta o .exe e o .json do addon (o app instala sozinho quando a janela de Addons volta ao foco)
+        public static readonly string DropDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AzulGroove", "addons-novo");
+
+        // Aceita o manifest .json, o .exe do addon (o .json é procurado na mesma pasta), uma pasta ou um .zip com os dois
+        static string ResolveManifestPath(string path, out string tempDir)
+        {
+            tempDir = null;
+            if (Directory.Exists(path)) return FindManifestIn(path);
+            string ext = Path.GetExtension(path).ToLowerInvariant();
+            if (ext == ".exe") return FindManifestIn(Path.GetDirectoryName(path));
+            if (ext == ".zip")
+            {
+                tempDir = Path.Combine(Path.GetTempPath(), "azul-addon-zip-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(tempDir);
+                long total = 0;
+                using (var zip = System.IO.Compression.ZipFile.OpenRead(path))
+                    foreach (var entry in zip.Entries)
+                    {
+                        string name = entry.Name;   // só o nome do arquivo (sem pastas): evita gravar fora da pasta temporária
+                        if (name.Length == 0) continue;
+                        string e = Path.GetExtension(name).ToLowerInvariant();
+                        if (e != ".json" && e != ".exe") continue;
+                        total += entry.Length;
+                        if (entry.Length > MaxProgramBytes || total > MaxProgramBytes + 4 * MaxManifestBytes) throw new InvalidOperationException("O .zip do addon é grande demais.");
+                        System.IO.Compression.ZipFileExtensions.ExtractToFile(entry, Path.Combine(tempDir, name), true);
+                    }
+                return FindManifestIn(tempDir);
+            }
+            return path;
+        }
+
+        static string FindManifestIn(string dir)
+        {
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) throw new InvalidOperationException("A pasta do addon não existe.");
+            string[] js = Directory.GetFiles(dir, "*.json");
+            string pick = js.FirstOrDefault(f => Path.GetFileName(f).Equals("manifest.json", StringComparison.OrdinalIgnoreCase))
+                ?? js.FirstOrDefault(f => Path.GetFileName(f).EndsWith(".manifest.json", StringComparison.OrdinalIgnoreCase))
+                ?? (js.Length == 1 ? js[0] : null);
+            if (pick == null) throw new InvalidOperationException("Não achei o manifest.json em " + dir + ". Coloque o .json do addon junto com o .exe.");
+            return pick;
+        }
+
         public static async Task<AddonInstallOutcome> InstallFromFileAsync(string path, Func<AddonManifest, string, bool, bool> confirm, Action<string> status, CancellationToken ct)
+        {
+            string tempDir = null;
+            try
+            {
+                path = ResolveManifestPath(path, out tempDir);
+                return await InstallFromManifestFileAsync(path, confirm, status, ct);
+            }
+            finally
+            {
+                if (tempDir != null) { try { Directory.Delete(tempDir, true); } catch (Exception ex) { AppLog.Write("ERRO Addons", "Apagar pasta temporária do addon: " + ex.Message); } }
+            }
+        }
+
+        static async Task<AddonInstallOutcome> InstallFromManifestFileAsync(string path, Func<AddonManifest, string, bool, bool> confirm, Action<string> status, CancellationToken ct)
         {
             var fi = new FileInfo(path);
             if (!fi.Exists) throw new InvalidOperationException("O arquivo não existe.");
@@ -682,11 +972,11 @@ namespace AzulGroove
         public static async Task<AddonInstallOutcome> InstallAsync(string input, Func<AddonManifest, string, bool, bool> confirm, Action<string> status, CancellationToken ct)
         {
             input = (input ?? string.Empty).Trim();
-            if (input.Length == 0) throw new InvalidOperationException("Cole o link do GitHub do addon (usuario/repositorio), o JSON dele ou escolha um arquivo do seu computador.");
+            if (input.Length == 0) throw new InvalidOperationException("Cole o link do GitHub do addon (usuario/repositorio), o JSON dele ou escolha o .exe/.json/.zip do seu computador.");
 
             // Caminho de um arquivo do computador (vale colar com aspas, como o Windows copia em "Copiar como caminho")
             string asPath = input.Trim('"');
-            if (!input.StartsWith("{", StringComparison.Ordinal) && asPath.Length > 3 && Path.IsPathRooted(asPath) && File.Exists(asPath))
+            if (!input.StartsWith("{", StringComparison.Ordinal) && asPath.Length > 3 && Path.IsPathRooted(asPath) && (File.Exists(asPath) || Directory.Exists(asPath)))
                 return await InstallFromFileAsync(asPath, confirm, status, ct);
 
             string manifestText, repo = null;
@@ -819,6 +1109,11 @@ namespace AzulGroove
         }
 
         // ---------- programa ----------
+        // Eventos do app para um addon programa (ação "evento"); o programa responde "fim" e sai, como nas outras ações
+        // onLine recebe as linhas que não são "erro" nem "fim" (ex.: "comando" e "aviso"); o JSON só vale durante a chamada
+        public static Task SendEventAsync(Addon a, Dictionary<string, object> req, Action<JsonElement> onLine = null)
+            => RunProgramAsync(a, req, onLine ?? (_ => { }), TimeSpan.FromSeconds(10), CancellationToken.None);
+
         static async Task RunProgramAsync(Addon a, Dictionary<string, object> req, Action<JsonElement> onEvent, TimeSpan timeout, CancellationToken ct)
         {
             string exe = Path.Combine(a.Dir, a.Manifest.Executavel);

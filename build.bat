@@ -15,7 +15,7 @@ echo [2/3] Compilando (a primeira vez baixa o VLC, pode demorar)...
 dotnet publish -c Release -r win-x64 --self-contained true -o publish
 if errorlevel 1 (
   echo.
-  echo Falhou com ReadyToRun. Tentando de novo sem ele...
+  echo A compilacao falhou - veja o erro acima. Tentando de novo sem ReadyToRun; se o erro for de codigo, ele vai aparecer de novo.
   dotnet publish -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=false -o publish
   if errorlevel 1 (echo Falha ao compilar & pause & exit /b 1)
 )
@@ -31,8 +31,8 @@ powershell -NoProfile -Command "Add-Type -AssemblyName System.IO.Compression.Fil
 if errorlevel 1 goto noportable
 dotnet publish -c Release -r win-x64 --self-contained true -p:PublishReadyToRun=true -p:EmbedLibVlc=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=false -o publish-portable
 if errorlevel 1 goto noportable
-copy /y "publish-portable\AzulGrooveMusic.exe" "installer\AzulGrooveMusic-Portatil-1.11.0.exe" >nul
-echo Portatil: installer\AzulGrooveMusic-Portatil-1.11.0.exe
+copy /y "publish-portable\AzulGrooveMusic.exe" "installer\AzulGrooveMusic-Portatil-1.12.0.exe" >nul
+echo Portatil: installer\AzulGrooveMusic-Portatil-1.12.0.exe
 goto portabledone
 :noportable
 echo AVISO: nao foi possivel gerar o EXE portatil
@@ -57,7 +57,7 @@ if errorlevel 1 (echo Falha ao gerar o instalador & pause & exit /b 1)
 echo.
 echo Pronto!
 echo   EXE para testar : publish\AzulGrooveMusic.exe
-echo   Portatil (EXE)  : installer\AzulGrooveMusic-Portatil-1.11.0.exe
-echo   Instalador      : installer\AzulGrooveMusic-Setup-1.11.0.exe
+echo   Portatil (EXE)  : installer\AzulGrooveMusic-Portatil-1.12.0.exe
+echo   Instalador      : installer\AzulGrooveMusic-Setup-1.12.0.exe
 explorer installer
 pause

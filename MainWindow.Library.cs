@@ -459,15 +459,16 @@ namespace AzulGroove
         }
 
         // Ordem da lista: playlists do usuário, depois a pasta de downloads, e por fim as automáticas ★
-        static readonly string[] SmartOrder = { "fav", "top", "played", "recent", "forgotten", "never", "auto" };
+        static readonly string[] SmartOrder = { "fav", "top", "played", "recent", "forgotten", "never", "auto", "week", "day-manha", "day-tarde", "day-noite", "day-madrugada", "discover", "artist" };
+        static int SmartRank(string kind) => Array.IndexOf(SmartOrder, kind != null && kind.StartsWith("artist:") ? "artist" : kind);
 
         int PlaylistInsertIndex(SavedPlaylist playlist)
         {
             if (playlist.Smart != null)
             {
-                int rank = Array.IndexOf(SmartOrder, playlist.Smart);
+                int rank = SmartRank(playlist.Smart);
                 for (int i = 0; i < playlists.Count; i++)
-                    if (playlists[i].Smart != null && Array.IndexOf(SmartOrder, playlists[i].Smart) > rank) return i;
+                    if (playlists[i].Smart != null && SmartRank(playlists[i].Smart) > rank) return i;
                 return playlists.Count;
             }
             if (playlist.Auto)
